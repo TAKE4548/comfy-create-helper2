@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   DndContext,
   KeyboardSensor,
@@ -23,7 +23,14 @@ import { TagInput } from './TagInput';
 import { FileText, LayoutGrid } from 'lucide-react';
 import './tagChipEditor.css';
 
-interface TagChipEditorProps {
+export interface TagChipEditorFocusInfo {
+  focused: boolean;
+  containerEl: HTMLElement | null;
+  activeEl: HTMLElement | null;
+  expandedChipEl: HTMLElement | null;
+}
+
+export interface TagChipEditorProps {
   id?: string;
   value?: string;
   onChange?: (val: string) => void;
@@ -36,6 +43,9 @@ interface TagChipEditorProps {
   onTextModeToggle?: (isTextMode: boolean) => void;
   toolbarStart?: React.ReactNode;
   showModeStatus?: boolean;
+  onCommit?: (effectiveText: string) => void;
+  onEditorFocusChange?: (info: TagChipEditorFocusInfo) => void;
+  textCommitDebounceMs?: number; // default: 600
 }
 
 export const TagChipEditor: React.FC<TagChipEditorProps> = ({
@@ -50,6 +60,9 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
   onTextModeToggle,
   toolbarStart,
   showModeStatus = true,
+  onCommit,
+  onEditorFocusChange,
+  textCommitDebounceMs = 600,
 }) => {
   const initialChips = useMemo(() => {
     return chipsProp && chipsProp.length > 0 ? chipsProp : parseToChips(value, isAnimaMode);
@@ -58,12 +71,73 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
   const [isTextMode, setIsTextMode] = useState(defaultTextMode);
   const [textValue, setTextValue] = useState('');
   const [inputValue, setInputValue] = useState('');
+  const [expandedChipId, setExpandedChipId] = useState<string | null>(null);
 
   const isExternalUpdateRef = useRef(false);
   const isInitialMountRef = useRef(true);
   const userEditedRef = useRef(false);
+  const pendingChipCommitRef = useRef(false);
   const prevChipsString = useRef(value);
+  const prevValuePropRef = useRef(value);
   const prevChipsProp = useRef(chipsProp);
+  const lastCommittedTextRef = useRef<string>(chipsToString(initialChips, isAnimaMode));
+  const textCommitTimerRef = useRef<number | null>(null);
+
+  const editorContainerRef = useRef<HTMLDivElement | null>(null);
+  const isTextModeRef = useRef(isTextMode);
+  isTextModeRef.current = isTextMode;
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
+  const onEditorFocusChangeRef = useRef(onEditorFocusChange);
+  onEditorFocusChangeRef.current = onEditorFocusChange;
+  const lastFocusInfoRef = useRef<{
+    focused: boolean;
+    activeEl: HTMLElement | null;
+    expandedChipEl: HTMLElement | null;
+  }>({
+    focused: false,
+    activeEl: null,
+    expandedChipEl: null,
+  });
+  const prevExpandedChipIdRef = useRef<string | null>(null);
+
+  const clearTextCommitTimer = useCallback(() => {
+    if (textCommitTimerRef.current !== null) {
+      window.clearTimeout(textCommitTimerRef.current);
+      textCommitTimerRef.current = null;
+    }
+  }, []);
+
+  const emitCommit = useCallback((effectiveText: string) => {
+    if (effectiveText === lastCommittedTextRef.current) return;
+    lastCommittedTextRef.current = effectiveText;
+    onCommitRef.current?.(effectiveText);
+  }, []);
+
+  const notifyFocusChange = useCallback(
+    (focused: boolean, activeEl: HTMLElement | null, expandedChipEl: HTMLElement | null) => {
+      const prev = lastFocusInfoRef.current;
+      if (
+        prev.focused === focused &&
+        prev.activeEl === activeEl &&
+        prev.expandedChipEl === expandedChipEl
+      ) {
+        return;
+      }
+      lastFocusInfoRef.current = { focused, activeEl, expandedChipEl };
+      onEditorFocusChangeRef.current?.({
+        focused,
+        containerEl: editorContainerRef.current,
+        activeEl,
+        expandedChipEl,
+      });
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => clearTextCommitTimer();
+  }, [clearTextCommitTimer]);
 
   // `@dnd-kit` センサーの設定
   // 入力エリアなどの干渉を防ぐため、ドラッグ判定の最小距離(8px)を設定
@@ -85,28 +159,35 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
 
   // 外部からの同期
   useEffect(() => {
+    const valuePropChanged = value !== prevValuePropRef.current;
+    prevValuePropRef.current = value;
+
     if (chipsProp !== undefined) {
       if (chipsProp !== prevChipsProp.current) {
         prevChipsProp.current = chipsProp;
+        clearTextCommitTimer();
         if (chipsProp.length === 0 && value && value.trim() !== '') {
           // 下り同期の自己修復: chipsProp が空でも value が非空なら parseToChips(value) で復元
           isExternalUpdateRef.current = true;
           const newChips = parseToChips(value, isAnimaMode);
           setChips(newChips, false);
           prevChipsString.current = value;
-          if (isTextMode) {
+          lastCommittedTextRef.current = chipsToString(newChips, isAnimaMode);
+          if (isTextModeRef.current) {
             setTextValue(value);
           }
         } else {
           isExternalUpdateRef.current = true;
           setChips(chipsProp, false);
-          if (isTextMode) {
+          const effective = chipsToString(chipsProp, isAnimaMode);
+          lastCommittedTextRef.current = effective;
+          if (isTextModeRef.current) {
             if (value !== undefined && value !== prevChipsString.current) {
               setTextValue(value);
               prevChipsString.current = value;
             }
           } else {
-            prevChipsString.current = chipsToString(chipsProp, isAnimaMode);
+            prevChipsString.current = effective;
           }
         }
       } else if (
@@ -115,26 +196,30 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
         value !== chipsToString(state, isAnimaMode)
       ) {
         // chipsProp の参照変化はないが、value (文字列) が外部から変更された場合 (セクションコピペ等)
+        clearTextCommitTimer();
         isExternalUpdateRef.current = true;
         const newChips = parseToChips(value, isAnimaMode);
         setChips(newChips, false);
         prevChipsString.current = value;
-        if (isTextMode) {
+        lastCommittedTextRef.current = chipsToString(newChips, isAnimaMode);
+        if (isTextModeRef.current) {
           setTextValue(value);
         }
       }
     } else {
-      if (value !== prevChipsString.current) {
+      if (valuePropChanged && value !== prevChipsString.current) {
+        clearTextCommitTimer();
         isExternalUpdateRef.current = true;
         const newChips = parseToChips(value, isAnimaMode);
         setChips(newChips, false);
         prevChipsString.current = value;
-        if (isTextMode) {
+        lastCommittedTextRef.current = chipsToString(newChips, isAnimaMode);
+        if (isTextModeRef.current) {
           setTextValue(value);
         }
       }
     }
-  }, [chipsProp, value, setChips, isTextMode, isAnimaMode]);
+  }, [chipsProp, value, setChips, isAnimaMode, isTextMode, clearTextCommitTimer]);
 
   // 外部から defaultTextMode プロップスが更新されたら同期する
   useEffect(() => {
@@ -143,6 +228,25 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
       setTextValue(chipsProp ? chipsToString(chipsProp, isAnimaMode) : value);
     }
   }, [defaultTextMode]);
+
+  // 展開中チップが削除・外部置換で消えた場合はクリアし、フォーカス解放を通知
+  useEffect(() => {
+    if (expandedChipId !== null && !state.some((chip) => chip.id === expandedChipId)) {
+      setExpandedChipId(null);
+    }
+  }, [state, expandedChipId]);
+
+  useEffect(() => {
+    const prevId = prevExpandedChipIdRef.current;
+    prevExpandedChipIdRef.current = expandedChipId;
+    if (prevId !== null && expandedChipId === null) {
+      const activeEl = (document.activeElement as HTMLElement | null) ?? null;
+      const inside = Boolean(activeEl && editorContainerRef.current?.contains(activeEl));
+      if (!inside) {
+        notifyFocusChange(false, activeEl, null);
+      }
+    }
+  }, [expandedChipId, notifyFocusChange]);
 
   // 内部のチップステートが変わったら外部へ通知
   useEffect(() => {
@@ -158,6 +262,8 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
       return;
     }
     userEditedRef.current = false;
+    const shouldCommit = pendingChipCommitRef.current;
+    pendingChipCommitRef.current = false;
 
     onChipsChange?.(state);
     const newStr = chipsToString(state, isAnimaMode);
@@ -165,7 +271,10 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
       prevChipsString.current = newStr;
       onChange?.(newStr);
     }
-  }, [state, onChipsChange, onChange, value, isAnimaMode]);
+    if (shouldCommit) {
+      emitCommit(newStr);
+    }
+  }, [state, onChipsChange, onChange, value, isAnimaMode, emitCommit]);
 
   // イベントリスナー用に最新の state を保持
   const stateRef = useRef(state);
@@ -244,6 +353,7 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
 
     if (oldIndex !== -1 && newIndex !== -1) {
       userEditedRef.current = true;
+      pendingChipCommitRef.current = true;
       const newChips = arrayMove(state, oldIndex, newIndex);
       setChips(newChips, true); // 順序入れ替えを履歴に積む
     }
@@ -251,6 +361,8 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
 
   // テキストモードトグル処理
   const handleSwitchToTextMode = () => {
+    clearTextCommitTimer();
+    setExpandedChipId(null);
     const currentStr = chipsToString(state, isAnimaMode);
     setTextValue(currentStr);
     prevChipsString.current = currentStr;
@@ -266,8 +378,12 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
   };
 
   const handleSwitchToChipMode = () => {
+    clearTextCommitTimer();
+    setExpandedChipId(null);
     const newChips = parseToChips(textValue, isAnimaMode);
     userEditedRef.current = true;
+    pendingChipCommitRef.current = true;
+    prevChipsString.current = chipsToString(newChips, isAnimaMode);
     setChips(newChips, true); // 編集確定したテキストを履歴に積む
     setIsTextMode(false);
     onTextModeToggle?.(false);
@@ -286,6 +402,7 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
       e.preventDefault();
       if (canUndo) {
         userEditedRef.current = true;
+        pendingChipCommitRef.current = true;
         undo();
       }
     } else if (
@@ -295,38 +412,44 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
       e.preventDefault();
       if (canRedo) {
         userEditedRef.current = true;
+        pendingChipCommitRef.current = true;
         redo();
       }
     }
   };
 
   // チップのアクションハンドラ
-  const handleToggle = (id: string) => {
+  const handleToggle = (chipId: string) => {
     userEditedRef.current = true;
+    pendingChipCommitRef.current = true;
     const next = state.map((chip) =>
-      chip.id === id ? { ...chip, enabled: !chip.enabled } : chip
+      chip.id === chipId ? { ...chip, enabled: !chip.enabled } : chip
     );
     setChips(next, true);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = (chipId: string) => {
+    setExpandedChipId((prev) => (prev === chipId ? null : prev));
     userEditedRef.current = true;
-    const next = state.filter((chip) => chip.id !== id);
+    pendingChipCommitRef.current = true;
+    const next = state.filter((chip) => chip.id !== chipId);
     setChips(next, true);
   };
 
-  const handleEdit = (id: string, newText: string) => {
+  const handleEdit = (chipId: string, newText: string) => {
     userEditedRef.current = true;
+    pendingChipCommitRef.current = true;
     const next = state.map((chip) =>
-      chip.id === id ? { ...chip, text: newText } : chip
+      chip.id === chipId ? { ...chip, text: newText } : chip
     );
     setChips(next, true);
   };
 
-  const handleDuplicate = (id: string) => {
-    const index = state.findIndex((chip) => chip.id === id);
+  const handleDuplicate = (chipId: string) => {
+    const index = state.findIndex((chip) => chip.id === chipId);
     if (index === -1) return;
     userEditedRef.current = true;
+    pendingChipCommitRef.current = true;
     const chipToDuplicate = state[index];
     const newChip: TagChipType = {
       id: generateChipId(),
@@ -340,6 +463,7 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
 
   const handleAddTags = (newTexts: string[]) => {
     userEditedRef.current = true;
+    pendingChipCommitRef.current = true;
     const newChips = newTexts.map((txt) => ({
       id: generateChipId(),
       text: txt,
@@ -350,13 +474,37 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
 
   const handleRemoveLast = () => {
     if (state.length === 0) return;
+    const removed = state[state.length - 1];
+    setExpandedChipId((prev) => (prev === removed.id ? null : prev));
     userEditedRef.current = true;
+    pendingChipCommitRef.current = true;
     const next = state.slice(0, -1);
     setChips(next, true);
   };
 
+  const handleEditorFocus = (e: React.FocusEvent<HTMLDivElement>) => {
+    const activeEl = (e.target as HTMLElement | null) ?? null;
+    const expandedChipEl =
+      (activeEl?.closest?.('[data-ux-tag-chip="true"]') as HTMLElement | null) ?? null;
+    notifyFocusChange(true, activeEl, expandedChipEl);
+  };
+
+  const handleEditorBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    const related = e.relatedTarget as HTMLElement | null;
+    if (related && editorContainerRef.current?.contains(related)) {
+      return;
+    }
+    notifyFocusChange(false, related ?? null, null);
+  };
+
   return (
-    <div className="w-full flex flex-col gap-1.5" id={id}>
+    <div
+      ref={editorContainerRef}
+      className="w-full flex flex-col gap-1.5"
+      id={id}
+      onFocus={handleEditorFocus}
+      onBlur={handleEditorBlur}
+    >
       {/* モードトグルとステータス表示 */}
       <div data-prompt-toolbar="" className="flex flex-wrap items-center gap-1.5 min-w-0 text-xs text-[#A1A1AA]">
         {toolbarStart}
@@ -402,6 +550,22 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
                 setChips(newChips, false);
                 onChange?.(nextVal);
                 onChipsChange?.(newChips);
+
+                const effective = chipsToString(newChips, isAnimaMode);
+                clearTextCommitTimer();
+                if (nextVal.endsWith(',') || nextVal.endsWith('.')) {
+                  emitCommit(effective);
+                } else {
+                  textCommitTimerRef.current = window.setTimeout(() => {
+                    textCommitTimerRef.current = null;
+                    emitCommit(effective);
+                  }, textCommitDebounceMs);
+                }
+              }}
+              onBlur={() => {
+                clearTextCommitTimer();
+                const effective = chipsToString(parseToChips(textValue, isAnimaMode), isAnimaMode);
+                emitCommit(effective);
               }}
               placeholder={placeholder}
               className="tag-chip-editor-textarea"
@@ -424,6 +588,11 @@ export const TagChipEditor: React.FC<TagChipEditorProps> = ({
                     text={chip.text}
                     enabled={chip.enabled}
                     isAnimaMode={isAnimaMode}
+                    isExpanded={expandedChipId === chip.id}
+                    onRequestExpand={(chipId) => setExpandedChipId(chipId)}
+                    onRequestCollapse={(chipId) =>
+                      setExpandedChipId((prev) => (prev === chipId ? null : prev))
+                    }
                     onToggle={handleToggle}
                     onDelete={handleDelete}
                     onEdit={handleEdit}

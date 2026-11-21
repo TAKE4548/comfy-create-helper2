@@ -5,7 +5,6 @@ import { useGenerateAction } from './useGenerateAction'
 import { useSnapshotActions } from './useSnapshotActions'
 import { useAuditAction } from './useAuditAction'
 import { useWorkflowUpload } from './useWorkflowUpload'
-import { usePromptTranslation } from './usePromptTranslation'
 import { useWorkflowManagement } from './useWorkflowManagement'
 import { usePresetState } from './usePresetState'
 import { useAssetSelectionState } from './useAssetSelectionState'
@@ -91,8 +90,6 @@ export function useGeneratePageState() {
     { onBeforeGenerate: presetState.flushAutoSave }
   )
 
-  const promptTranslation = usePromptTranslation({ paramValues, setParamValues })
-
   const snapshotActions = useSnapshotActions(selectedWorkflowId)
   const auditAction = useAuditAction()
   const uploadAction = useWorkflowUpload()
@@ -176,7 +173,6 @@ export function useGeneratePageState() {
     closePreset,
 
     // Action handlers
-    promptTranslation,
     saveDefaultParamsMutation,
     handleSaveDefaultParams,
     handleResetDefaultParams,

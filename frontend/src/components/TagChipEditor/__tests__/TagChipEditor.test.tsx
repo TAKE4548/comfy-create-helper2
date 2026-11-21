@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { TagChipEditor } from '../index';
+import { TagChipEditor, TagChipEditorFocusInfo } from '../index';
 import { parseToChips } from '../useChipParser';
 import { setDeterministicMode, generateChipId } from '../idGenerator';
 
@@ -705,29 +705,29 @@ describe('TagChipEditor', () => {
         />
       );
 
-      // apple をダブルクリックしてインライン編集を開始
+      // apple をクリックして展開編集を開始
       const appleText = screen.getByText('apple');
-      fireEvent.doubleClick(appleText);
+      fireEvent.click(appleText);
 
-      const inlineInput = screen.getByDisplayValue('apple');
-      expect(inlineInput).toBeInTheDocument();
-      inlineInput.focus();
-      expect(document.activeElement).toBe(inlineInput);
+      const inlineTextarea = screen.getByRole('textbox', { name: 'タグ名編集' });
+      expect(inlineTextarea).toHaveValue('apple');
+      inlineTextarea.focus();
+      expect(document.activeElement).toBe(inlineTextarea);
 
       // 値を変更
-      fireEvent.change(inlineInput, { target: { value: 'orange' } });
+      fireEvent.change(inlineTextarea, { target: { value: 'orange' } });
 
       // onDragStart 発火
       act(() => {
         mockOnDragStartCallback();
       });
 
-      // input が blur されて編集内容が確定すること
-      expect(document.activeElement).not.toBe(inlineInput);
+      // textarea が blur されて編集内容が確定し閉じること
+      expect(document.activeElement).not.toBe(inlineTextarea);
       expect(screen.getByText('orange')).toBeInTheDocument();
     });
 
-    it('AC-6: ensures existing chip interactions (submenu, delete, text mode) work without interference from drag and drop', () => {
+    it('AC-6: ensures existing chip interactions (expanded panel, delete, text mode) work without interference from drag and drop', () => {
       const onChangeMock = vi.fn();
 
       render(
@@ -737,12 +737,13 @@ describe('TagChipEditor', () => {
         />
       );
 
-      // 1. タグ名クリックでのサブメニュー開閉
+      // 1. タグ名クリックでの展開パネル開閉
       const appleText = screen.getByText('apple');
       fireEvent.click(appleText);
-      expect(screen.getByLabelText('タグ名編集')).toBeInTheDocument();
-      // もう一度クリックで閉じる
-      fireEvent.click(appleText);
+      const textarea = screen.getByLabelText('タグ名編集');
+      expect(textarea).toBeInTheDocument();
+      // Escape で閉じる
+      fireEvent.keyDown(textarea, { key: 'Escape', code: 'Escape' });
       expect(screen.queryByLabelText('タグ名編集')).not.toBeInTheDocument();
 
       // 2. 削除ボタンクリックでのタグ削除
@@ -755,10 +756,10 @@ describe('TagChipEditor', () => {
       const switchBtn = screen.getByRole('button', { name: 'テキスト入力モード切替' });
       fireEvent.click(switchBtn);
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
-      expect(textarea).toBeInTheDocument();
-      expect(textarea.value).toBe('apple');
-      fireEvent.change(textarea, { target: { value: 'grape, kiwi' } });
+      const textModeTextarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+      expect(textModeTextarea).toBeInTheDocument();
+      expect(textModeTextarea.value).toBe('apple');
+      fireEvent.change(textModeTextarea, { target: { value: 'grape, kiwi' } });
       expect(onChangeMock).toHaveBeenLastCalledWith('grape, kiwi');
 
       // チップモードへ戻す
@@ -870,13 +871,14 @@ describe('TagChipEditor', () => {
           />
         );
 
-        // Click '1girl.' to open weight menu
+        // Click '1girl.' to expand
         fireEvent.click(screen.getByText('1girl.'));
         const plusBtn = screen.getByRole('button', { name: '+0.5' });
         fireEvent.click(plusBtn);
 
-        expect(screen.getByText('(1girl:1.5).')).toBeInTheDocument();
         expect(onChangeMock).toHaveBeenLastCalledWith('(1girl:1.5). solo.');
+        fireEvent.keyDown(screen.getByRole('textbox', { name: 'タグ名編集' }), { key: 'Enter' });
+        expect(screen.getByText('(1girl:1.5).')).toBeInTheDocument();
       });
 
       it('AC-6: repairs legacy format (tag.:x) to (tag:x). on weight adjustment in Anima mode', () => {
@@ -889,14 +891,273 @@ describe('TagChipEditor', () => {
           />
         );
 
-        // Click legacy formatted tag to open weight menu
+        // Click legacy formatted tag to expand
         fireEvent.click(screen.getByText('(tag.:1.2)'));
         const plusBtn = screen.getByRole('button', { name: '+0.5' });
         fireEvent.click(plusBtn);
 
-        expect(screen.getByText('(tag:1.7).')).toBeInTheDocument();
         expect(onChangeMock).toHaveBeenLastCalledWith('(tag:1.7). solo.');
+        fireEvent.keyDown(screen.getByRole('textbox', { name: 'タグ名編集' }), { key: 'Enter' });
+        expect(screen.getByText('(tag:1.7).')).toBeInTheDocument();
       });
+    });
+  });
+
+  describe('REQ-434: single expanded chip management, onCommit, and focus tracking', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('[REQ-434/AC-18] manages expandedChipId singly and commits pending edit when switching to another chip', () => {
+      const onChangeMock = vi.fn();
+      const { container } = render(
+        <StatefulTagChipEditor
+          initialValue="first_tag, (second_tag:1.2)"
+          onChange={onChangeMock}
+        />
+      );
+
+      // Expand first chip
+      fireEvent.click(screen.getByText('first_tag'));
+      const firstTextarea = screen.getByRole('textbox', { name: 'タグ名編集' });
+      expect(firstTextarea).toHaveValue('first_tag');
+      fireEvent.change(firstTextarea, { target: { value: 'updated_first' } });
+
+      // Blur to second chip element should NOT prematurely collapse before click
+      const secondChipEl = screen.getByText('(second_tag:1.2)').closest('[data-ux-tag-chip="true"]')!;
+      fireEvent.blur(firstTextarea, { relatedTarget: secondChipEl });
+      expect(screen.getByRole('textbox', { name: 'タグ名編集' })).toHaveValue('updated_first');
+
+      // Clicking second chip expands second chip and commits first chip's pending edit
+      fireEvent.click(screen.getByText('(second_tag:1.2)'));
+
+      const textareas = screen.getAllByRole('textbox', { name: 'タグ名編集' });
+      expect(textareas).toHaveLength(1);
+      expect(textareas[0]).toHaveValue('second_tag');
+      expect(screen.getByText('updated_first')).toBeInTheDocument();
+      expect(onChangeMock).toHaveBeenLastCalledWith('updated_first, (second_tag:1.2)');
+
+      // Only one chip has basis-full / w-full
+      const chips = container.querySelectorAll('[data-ux-tag-chip="true"]');
+      const expandedChips = Array.from(chips).filter((el) => el.className.includes('basis-full'));
+      expect(expandedChips).toHaveLength(1);
+    });
+
+    it('[REQ-434/AC-20] preserves non-expanded chip density (px-2.5 py-1 gap-1.5), undo/redo, and enabled-only output', () => {
+      const onCommit = vi.fn();
+      const { container } = render(
+        <TagChipEditor
+          value="alpha, beta"
+          onCommit={onCommit}
+        />
+      );
+
+      const chips = container.querySelectorAll('[data-ux-tag-chip="true"]');
+      expect(chips).toHaveLength(2);
+      for (const chip of chips) {
+        expect(chip.className).toContain('px-2.5');
+        expect(chip.className).toContain('py-1');
+        expect(chip.className).toContain('gap-1.5');
+      }
+
+      // Toggle first chip disabled -> effective output excludes alpha
+      fireEvent.keyDown(chips[0], { key: ' ', code: 'Space' });
+      expect(onCommit).toHaveBeenLastCalledWith('beta');
+    });
+
+    it('[REQ-434/AC-6] fires onCommit in chip mode on add, edit, toggle, delete, duplicate, dragEnd, removeLast, undo/redo, and text->chip switch', () => {
+      const onCommit = vi.fn();
+      const { container } = render(
+        <TagChipEditor
+          value="one, two"
+          onCommit={onCommit}
+        />
+      );
+
+      expect(onCommit).not.toHaveBeenCalled();
+
+      // 1. Add tag
+      const addInput = container.querySelector('input[type="text"]') as HTMLInputElement;
+      fireEvent.change(addInput, { target: { value: 'three,' } });
+      expect(onCommit).toHaveBeenLastCalledWith('one, two, three');
+
+      // 2. Edit chip via expand + Enter
+      fireEvent.click(screen.getByText('two'));
+      const editArea = screen.getByRole('textbox', { name: 'タグ名編集' });
+      fireEvent.change(editArea, { target: { value: 'two_edited' } });
+      fireEvent.keyDown(editArea, { key: 'Enter' });
+      expect(onCommit).toHaveBeenLastCalledWith('one, two_edited, three');
+
+      // 3. Toggle disabled
+      const chipOne = screen.getByText('one').closest('[data-ux-tag-chip="true"]')!;
+      fireEvent.keyDown(chipOne, { key: ' ' });
+      expect(onCommit).toHaveBeenLastCalledWith('two_edited, three');
+
+      // 4. Duplicate
+      const chipTwo = screen.getByText('two_edited').closest('[data-ux-tag-chip="true"]')!;
+      fireEvent.keyDown(chipTwo, { key: 'd', ctrlKey: true });
+      expect(onCommit).toHaveBeenLastCalledWith('two_edited, two_edited, three');
+
+      // 5. Delete
+      const deleteButtons = screen.getAllByRole('button', { name: /タグ .* を削除/ });
+      fireEvent.click(deleteButtons[deleteButtons.length - 1]);
+      expect(onCommit).toHaveBeenLastCalledWith('two_edited, two_edited');
+
+      // 6. RemoveLast via Backspace on empty addInput
+      fireEvent.keyDown(addInput, { key: 'Backspace' });
+      expect(onCommit).toHaveBeenLastCalledWith('two_edited');
+
+      // 7. Undo / Redo
+      const editorWrap = container.querySelector('.tag-chip-editor-container')!.parentElement!;
+      fireEvent.keyDown(editorWrap, { key: 'z', ctrlKey: true });
+      expect(onCommit).toHaveBeenLastCalledWith('two_edited, two_edited');
+      fireEvent.keyDown(editorWrap, { key: 'y', ctrlKey: true });
+      expect(onCommit).toHaveBeenLastCalledWith('two_edited');
+
+      // 8. DragEnd
+      fireEvent.change(addInput, { target: { value: 'four,' } });
+      expect(onCommit).toHaveBeenLastCalledWith('two_edited, four');
+      const currentChips = Array.from(container.querySelectorAll('[data-ux-tag-chip="true"]'));
+      expect(currentChips.length).toBeGreaterThanOrEqual(3);
+      // Reorder via mockOnDragEndCallback using chip ids from DOM or parse
+      fireEvent.click(screen.getByRole('button', { name: 'テキスト入力モード切替' }));
+      const textArea = screen.getByRole('textbox') as HTMLTextAreaElement;
+      fireEvent.change(textArea, { target: { value: 'final_a, final_b' } });
+      fireEvent.click(screen.getByRole('button', { name: 'チップモード切替' }));
+      expect(onCommit).toHaveBeenLastCalledWith('final_a, final_b');
+    });
+
+    it('[REQ-434/AC-6] fires onCommit on dragEnd when chip order changes', () => {
+      const onCommit = vi.fn();
+      render(
+        <TagChipEditor
+          chips={[
+            { id: 'c1', text: 'alpha', enabled: true },
+            { id: 'c2', text: 'beta', enabled: true },
+          ]}
+          value="alpha, beta"
+          onCommit={onCommit}
+        />
+      );
+
+      act(() => {
+        mockOnDragEndCallback({
+          active: { id: 'c1' },
+          over: { id: 'c2' },
+        });
+      });
+
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(onCommit).toHaveBeenCalledWith('beta, alpha');
+    });
+
+    it('[REQ-434/AC-6] fires onCommit in text mode immediately on comma/period, on blur, and after debounce without duplicates', () => {
+      vi.useFakeTimers();
+      const onCommit = vi.fn();
+
+      render(
+        <TagChipEditor
+          value=""
+          defaultTextMode={true}
+          textCommitDebounceMs={400}
+          onCommit={onCommit}
+        />
+      );
+
+      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+
+      // 1. Typing without delimiter -> waits for debounce
+      fireEvent.change(textarea, { target: { value: '1girl' } });
+      expect(onCommit).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(399);
+      });
+      expect(onCommit).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(onCommit).toHaveBeenLastCalledWith('1girl');
+
+      // 2. Blur with same effective text skips duplicate
+      fireEvent.blur(textarea);
+      expect(onCommit).toHaveBeenCalledTimes(1);
+
+      // 3. Ending with comma commits immediately
+      fireEvent.change(textarea, { target: { value: '1girl, solo,' } });
+      expect(onCommit).toHaveBeenCalledTimes(2);
+      expect(onCommit).toHaveBeenLastCalledWith('1girl, solo');
+
+      // Trailing space produces same effective text -> debounce skips duplicate
+      fireEvent.change(textarea, { target: { value: '1girl, solo, ' } });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(onCommit).toHaveBeenCalledTimes(2);
+
+      // 4. Ending with period commits immediately
+      fireEvent.change(textarea, { target: { value: '1girl, solo, smile.' } });
+      expect(onCommit).toHaveBeenCalledTimes(3);
+      expect(onCommit).toHaveBeenLastCalledWith('1girl, solo, smile.');
+
+      // 5. Uncommitted change commits immediately on blur and cancels pending debounce
+      fireEvent.change(textarea, { target: { value: '1girl, solo, smile. blue eyes' } });
+      expect(onCommit).toHaveBeenCalledTimes(3);
+      fireEvent.blur(textarea);
+      expect(onCommit).toHaveBeenCalledTimes(4);
+      expect(onCommit).toHaveBeenLastCalledWith('1girl, solo, smile. blue eyes');
+
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(onCommit).toHaveBeenCalledTimes(4);
+    });
+
+    it('[REQ-434/AC-7] reports focus transitions and expandedChipEl via onEditorFocusChange', () => {
+      const onEditorFocusChange = vi.fn<(info: TagChipEditorFocusInfo) => void>();
+      const { container } = render(
+        <div>
+          <button type="button" data-testid="outside-btn">Outside</button>
+          <TagChipEditor
+            value="cat, dog"
+            onEditorFocusChange={onEditorFocusChange}
+          />
+        </div>
+      );
+
+      const addInput = container.querySelector('input[type="text"]') as HTMLInputElement;
+      fireEvent.focus(addInput);
+      expect(onEditorFocusChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          focused: true,
+          activeEl: addInput,
+          expandedChipEl: null,
+        })
+      );
+
+      // Expand chip 'cat' -> focuses chip textarea and reports expandedChipEl
+      fireEvent.click(screen.getByText('cat'));
+      const chipEl = container.querySelector('[data-ux-tag-chip="true"]') as HTMLElement;
+      const chipTextarea = screen.getByRole('textbox', { name: 'タグ名編集' });
+      expect(onEditorFocusChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          focused: true,
+          activeEl: chipTextarea,
+          expandedChipEl: chipEl,
+        })
+      );
+
+      // Blur to outside button -> reports focused: false
+      const outsideBtn = screen.getByTestId('outside-btn');
+      fireEvent.blur(chipTextarea, { relatedTarget: outsideBtn });
+      expect(onEditorFocusChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          focused: false,
+          expandedChipEl: null,
+        })
+      );
     });
   });
 });

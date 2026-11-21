@@ -10,8 +10,6 @@ const loadBypassSettingsModal = () =>
   import('../../../components/BypassSettingsModal').then((m) => ({ default: m.BypassSettingsModal }))
 const loadParamSyncModal = () =>
   import('../../../components/ParamSyncModal').then((m) => ({ default: m.ParamSyncModal }))
-const loadPromptTranslationModal = () =>
-  import('../components/PromptTranslationModal').then((m) => ({ default: m.PromptTranslationModal }))
 const loadSaveAsTagSetModal = () =>
   import('../components/SaveAsTagSetModal').then((m) => ({ default: m.SaveAsTagSetModal }))
 
@@ -57,8 +55,6 @@ export const GenerateModalsOverlay = memo(function GenerateModalsOverlay({
     workflow,
     presets,
     handleCreatePreset,
-    textMappings,
-    promptTranslation,
     paramValues,
   } = state
 
@@ -176,34 +172,6 @@ export const GenerateModalsOverlay = memo(function GenerateModalsOverlay({
             <X size={14} />
           </button>
         </div>
-      )}
-
-      {promptTranslation && (
-        <LazyModalHost
-          mode="latch"
-          isOpen={promptTranslation.isOpen}
-          load={loadPromptTranslationModal}
-          label="プロンプト翻訳"
-          onClose={promptTranslation.closeTranslation}
-          modalProps={{
-            isOpen: promptTranslation.isOpen,
-            onClose: promptTranslation.closeTranslation,
-            roleDisplayName:
-              textMappings.find((m) => m.role === promptTranslation.activeRole)?.display_name ||
-              promptTranslation.activeRole ||
-              'プロンプト',
-            mode: promptTranslation.mode,
-            onModeChange: promptTranslation.setMode,
-            sourceText: promptTranslation.sourceText,
-            onSourceTextChange: promptTranslation.setSourceText,
-            translatedText: promptTranslation.translatedText,
-            meta: promptTranslation.meta,
-            isTranslating: promptTranslation.isTranslating,
-            error: promptTranslation.error,
-            onTranslate: promptTranslation.executeTranslate,
-            onApply: promptTranslation.applyToPrompt,
-          }}
-        />
       )}
 
       <LazyModalHost

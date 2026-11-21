@@ -66,7 +66,7 @@ const control = vi.hoisted(() => ({
   gate: Promise.resolve() as Promise<void>,
   open: (() => {}) as () => void,
   failures: new Set<string>(),
-  evaluations: { bypass: 0, paramSync: 0, saveTagSet: 0, translation: 0 },
+  evaluations: { bypass: 0, paramSync: 0, saveTagSet: 0 },
   // Simulates a failed chunk fetch as a render-time chunk-style error (vitest re-wraps a rejected factory,
   // which would drop the chunk-error message that the boundary matches on).
   failedChunk: (name: string) => ({
@@ -99,35 +99,12 @@ const registerLazyModuleMocks = () => {
     if (control.failures.has('saveTagSet')) return control.failedChunk('SaveAsTagSetModal')
     return importOriginal()
   })
-
-  vi.doMock('../../components/PromptTranslationModal', async (importOriginal) => {
-    control.evaluations.translation++
-    await control.gate
-    if (control.failures.has('translation')) return control.failedChunk('PromptTranslationModal')
-    return importOriginal()
-  })
 }
 
 const FALLBACK = (label: string) => new RegExp(`${label}を読み込み中…`)
 
 type OverlayModule = typeof import('../GenerateModalsOverlay')
 type OverlayComponent = (props: GenerateModalsOverlayProps) => ReactElement
-
-const translationState = (isOpen: boolean) => ({
-  isOpen,
-  mode: 'translate',
-  activeRole: 'positive',
-  sourceText: '',
-  translatedText: '',
-  meta: null,
-  isTranslating: false,
-  error: null,
-  closeTranslation: vi.fn(),
-  setMode: vi.fn(),
-  setSourceText: vi.fn(),
-  executeTranslate: vi.fn(),
-  applyToPrompt: vi.fn(),
-})
 
 const overlayProps = (over: Record<string, unknown> = {}, state: Record<string, unknown> = {}) => ({
   state: {
@@ -163,7 +140,7 @@ describe('GenerateModalsOverlay lazy modals', () => {
   beforeEach(async () => {
     control.gate = new Promise<void>((resolve) => { control.open = resolve })
     control.failures = new Set()
-    control.evaluations = { bypass: 0, paramSync: 0, saveTagSet: 0, translation: 0 }
+    control.evaluations = { bypass: 0, paramSync: 0, saveTagSet: 0 }
     registerLazyModuleMocks()
     vi.resetModules()
     const { GenerateModalsOverlay: Fresh } = await import('../GenerateModalsOverlay') as OverlayModule
@@ -178,8 +155,8 @@ describe('GenerateModalsOverlay lazy modals', () => {
 
   it('[REQ-309/AC-1] closed-overlay-modals-not-loaded', ({ task }) => {
     task.meta.caseId = 'closed-overlay-modals-not-loaded'
-    render(<Overlay {...overlayProps({}, { promptTranslation: translationState(false) })} />)
-    expect(control.evaluations).toEqual({ bypass: 0, paramSync: 0, saveTagSet: 0, translation: 0 })
+    render(<Overlay {...overlayProps()} />)
+    expect(control.evaluations).toEqual({ bypass: 0, paramSync: 0, saveTagSet: 0 })
   })
 
   it('[REQ-309/AC-3] copy-dialog-and-toast-stay-synchronous', ({ task }) => {
@@ -215,34 +192,19 @@ describe('GenerateModalsOverlay lazy modals', () => {
     expect(control.evaluations[key]).toBe(1)
   })
 
-  it('[REQ-309/AC-3] overlay-modal-lazy-open-translation', async ({ task }) => {
-    task.meta.caseId = 'overlay-modal-lazy-open-translation'
-    const { rerender } = render(
-      <Overlay {...overlayProps({}, { promptTranslation: translationState(true) })} />
+  it('[REQ-434/AC-5] legacy PromptTranslationModal host is completely removed from GenerateModalsOverlay', () => {
+    render(
+      <Overlay
+        {...overlayProps({}, { promptTranslation: { isOpen: true } })}
+      />
     )
-    expect(screen.getByText(FALLBACK('プロンプト翻訳'))).toBeInTheDocument()
-
-    await act(async () => { control.open() })
-    await waitFor(() => expect(screen.queryByText(FALLBACK('プロンプト翻訳'))).toBeNull())
-
-    rerender(<Overlay {...overlayProps({}, { promptTranslation: translationState(false) })} />)
-    rerender(<Overlay {...overlayProps({}, { promptTranslation: translationState(true) })} />)
-    await flushMicrotasks()
     expect(screen.queryByText(FALLBACK('プロンプト翻訳'))).toBeNull()
-    expect(control.evaluations.translation).toBe(1)
-  })
-
-  it('[REQ-309/AC-3] overlay-modal-lazy-open-translation-empty-fixture', async ({ task }) => {
-    task.meta.caseId = 'overlay-modal-lazy-open-translation-empty-fixture'
-    render(<Overlay {...overlayProps({}, { promptTranslation: {} })} />)
-    await flushMicrotasks()
-    expect(screen.queryByText(FALLBACK('プロンプト翻訳'))).toBeNull()
-    expect(control.evaluations.translation).toBe(0)
+    expect(screen.queryByText(/プロンプト翻訳/)).toBeNull()
   })
 
   it('[REQ-309/AC-3] overlay-load-failure-local-alert', async ({ task }) => {
     task.meta.caseId = 'overlay-load-failure-local-alert'
-    control.failures = new Set(['bypass', 'translation'])
+    control.failures = new Set(['bypass'])
     // The rejected chunk import is reported by jsdom as an uncaught error even when the boundary handles it.
     // Suppress only that expected event for this case.
     const swallowExpected = (event: ErrorEvent) => { event.preventDefault() }
@@ -251,8 +213,7 @@ describe('GenerateModalsOverlay lazy modals', () => {
       render(
         <Overlay
           {...overlayProps(
-            { isBypassSettingsOpen: true, showCopyModal: true, errorToast: { message: '保存できませんでした' } },
-            { promptTranslation: translationState(true) }
+            { isBypassSettingsOpen: true, showCopyModal: true, errorToast: { message: '保存できませんでした' } }
           )}
         />
       )
@@ -260,10 +221,6 @@ describe('GenerateModalsOverlay lazy modals', () => {
 
       await waitFor(
         () => expect(screen.getByText(/バイパス設定を読み込めませんでした/)).toBeInTheDocument(),
-        { timeout: 4000 }
-      )
-      await waitFor(
-        () => expect(screen.getByText(/プロンプト翻訳を読み込めませんでした/)).toBeInTheDocument(),
         { timeout: 4000 }
       )
       expect(screen.getByText('新規プロファイル作成 (Add Set)')).toBeInTheDocument()

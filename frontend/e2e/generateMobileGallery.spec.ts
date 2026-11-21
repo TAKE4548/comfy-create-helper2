@@ -1171,6 +1171,12 @@ test('[REQ-435/AC-1] Mobile Generate 360px/390px: 余白密度・Hit-Slop非重�
       const sectionGroup = page.getByRole('group', { name: '表示セクション' })
       const setAChip = page.locator('[data-preset-id="101"]')
       const promptPanel = page.getByTestId('mobile-prompt-panel')
+      const promptSelect = page.locator('#mobile-prompt-field-select')
+      await expect(promptSelect, '#mobile-prompt-field-select visible').toBeVisible()
+      const selectBox = await measureControlHitSlop(promptSelect)
+      expect(selectBox.hitW, `#mobile-prompt-field-select hitW (${vp.width})`).toBeGreaterThanOrEqual(44)
+      expect(selectBox.hitH, `#mobile-prompt-field-select hitH (${vp.width})`).toBeGreaterThanOrEqual(44)
+
       const controls: Array<[string, Locator]> = [
         ['segment:プロンプト', sectionGroup.getByRole('button', { name: 'プロンプト' })],
         ['segment:パラメータ', sectionGroup.getByRole('button', { name: 'パラメータ' })],
@@ -1182,7 +1188,6 @@ test('[REQ-435/AC-1] Mobile Generate 360px/390px: 余白密度・Hit-Slop非重�
         ['preset:select', setAChip.locator('[data-preset-select]')],
         ['preset:checkbox', setAChip.locator('label')],
         ['preset:menu', setAChip.locator('[data-preset-menu-trigger]')],
-        ['prompt-tab:Positive Prompt', promptPanel.getByRole('button', { name: 'Positive Prompt', exact: true })],
         ['prompt:copy', promptPanel.getByRole('button', { name: 'プロンプトをコピー (Main_Positive_Prompt)' })],
         ['prompt:clipboard-menu', promptPanel.getByRole('button', { name: 'クリップボード・履歴メニュー (Main_Positive_Prompt)' })],
         ['prompt:translate', promptPanel.getByRole('button', { name: '翻訳' })],
@@ -1537,5 +1542,277 @@ test('[REQ-435/AC-9] Desktop Generate 1280x800: 進捗表示維持とステー�
     expect(roughHeadRect3).not.toBeNull()
     expect(focusedInputRect).not.toBeNull()
     expect(focusedInputRect!.y).toBeGreaterThanOrEqual(roughHeadRect3!.y + roughHeadRect3!.height - 1)
+  })
+
+  await test.step('[REQ-434/AC-8] Desktop和訳パネルが入力行・展開チップを覆わずフォーカス外で閉じる', async () => {
+    await page.route('**/api/translate/prompt', async (route) => {
+      const reqBody = route.request().postDataJSON() as { prompt?: string }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          translated_prompt: `和訳:${reqBody?.prompt ?? ''}`,
+        }),
+      })
+    })
+
+    const promptRoot = page.locator('#desktop-prompt-scroll')
+    await promptRoot.evaluate((el) => {
+      el.scrollTop = 0
+    })
+
+    const mainPromptContainer = promptRoot.locator('div[data-prompt-mapping-id="1"]')
+    const tagInput = mainPromptContainer.locator('input[type="text"]').first()
+    await tagInput.focus()
+
+    const panel = page.getByTestId('desktop-translation-panel')
+    await expect(panel).toBeVisible()
+    await expect(panel).toContainText('和訳:1girl')
+
+    // Confirm a new tag and verify non-overlap with the active input element
+    await tagInput.fill('cinematic lighting')
+    await tagInput.press('Enter')
+    await expect(panel).toContainText('和訳:1girl, cinematic lighting')
+
+    const panelBox1 = await panel.boundingBox()
+    const inputBox1 = await tagInput.boundingBox()
+    expect(panelBox1).not.toBeNull()
+    expect(inputBox1).not.toBeNull()
+    const overlapInputW = Math.max(
+      0,
+      Math.min(panelBox1!.x + panelBox1!.width, inputBox1!.x + inputBox1!.width) -
+        Math.max(panelBox1!.x, inputBox1!.x)
+    )
+    const overlapInputH = Math.max(
+      0,
+      Math.min(panelBox1!.y + panelBox1!.height, inputBox1!.y + inputBox1!.height) -
+        Math.max(panelBox1!.y, inputBox1!.y)
+    )
+    expect(overlapInputW === 0 || overlapInputH === 0).toBe(true)
+
+    // Expand a chip and verify panel does not overlap the expanded chip's textarea
+    const firstChip = mainPromptContainer.locator('[data-ux-tag-chip="true"]').first()
+    await firstChip.click()
+    const chipTextarea = mainPromptContainer.locator('[data-ux-tag-chip-panel="true"] textarea')
+    await expect(chipTextarea).toBeVisible()
+    await expect(panel).toBeVisible()
+
+    const panelBox2 = await panel.boundingBox()
+    const textareaBox = await chipTextarea.boundingBox()
+    expect(panelBox2).not.toBeNull()
+    expect(textareaBox).not.toBeNull()
+    const overlapTaW = Math.max(
+      0,
+      Math.min(panelBox2!.x + panelBox2!.width, textareaBox!.x + textareaBox!.width) -
+        Math.max(panelBox2!.x, textareaBox!.x)
+    )
+    const overlapTaH = Math.max(
+      0,
+      Math.min(panelBox2!.y + panelBox2!.height, textareaBox!.y + textareaBox!.height) -
+        Math.max(panelBox2!.y, textareaBox!.y)
+    )
+    expect(overlapTaW === 0 || overlapTaH === 0).toBe(true)
+
+    // Move focus outside the prompt editor -> translation panel closes
+    await page.locator('#add-set-btn').focus()
+    await expect(panel).toHaveCount(0)
+  })
+
+  await test.step('[REQ-434/AC-14] 120文字以上の展開チップが横スクロールせず4行伸長・縦スクロールする', async () => {
+    const promptRoot = page.locator('#desktop-prompt-scroll')
+    const mainPromptContainer = promptRoot.locator('div[data-prompt-mapping-id="1"]')
+    const tagInput = mainPromptContainer.locator('input[type="text"]').first()
+
+    const longTag =
+      'extremely detailed atmospheric cyberpunk cityscape with neon reflections on wet pavement and dramatic volumetric fog ' +
+      'illuminated by glowing holographic billboards across towering megastructures and flying vehicles in the distance'
+    expect(longTag.length).toBeGreaterThanOrEqual(120)
+
+    await tagInput.focus()
+    await tagInput.fill(longTag)
+    await tagInput.press('Enter')
+
+    const longChip = mainPromptContainer
+      .locator('[data-ux-tag-chip="true"]')
+      .filter({ hasText: 'extremely detailed atmospheric cyberpunk' })
+      .first()
+    await longChip.click()
+
+    const chipTextarea = mainPromptContainer.locator('[data-ux-tag-chip-panel="true"] textarea')
+    await expect(chipTextarea).toBeVisible()
+
+    const metrics = await chipTextarea.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+      offsetHeight: (el as HTMLElement).offsetHeight,
+      maxHeightPx: parseFloat(getComputedStyle(el).maxHeight),
+    }))
+
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth)
+    expect(metrics.offsetHeight).toBeLessThanOrEqual(113)
+    expect(metrics.maxHeightPx).toBe(112)
+    expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight)
+  })
+})
+
+test('[REQ-434/AC-1] Mobile Generate 360px: 見出しドロップダウン・和訳シートリサイズ・展開チップ44px検証', { tag: '@critical' }, async ({ page }) => {
+  test.setTimeout(30_000)
+
+  await setupResponsiveGenerate(page, { width: 360, height: 640 })
+
+  await page.route('**/api/translate/prompt', async (route) => {
+    const reqBody = route.request().postDataJSON() as { prompt?: string }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        translated_prompt: `モバイル和訳:${reqBody?.prompt ?? ''}`,
+      }),
+    })
+  })
+
+  await test.step('[REQ-434/AC-1] モバイル見出しドロップダウン切替とタブ行・開閉ボタン不在', async () => {
+    const promptPanel = page.getByTestId('mobile-prompt-panel')
+    await expect(promptPanel).toBeVisible()
+
+    // Prompt tab bar and collapse toggle buttons must not exist in mobile prompt panel
+    await expect(promptPanel.getByRole('tablist')).toHaveCount(0)
+    await expect(promptPanel.locator('.stage-input-group__toggle')).toHaveCount(0)
+    await expect(promptPanel.locator('[data-prompt-item-heading]')).toHaveCount(0)
+
+    const fieldSelect = page.locator('#mobile-prompt-field-select')
+    await expect(fieldSelect).toBeVisible()
+    await expect(fieldSelect).toHaveValue('1')
+    await expect(page.locator('#prompt-mobile-Main_Positive_Prompt')).toBeVisible()
+    await expect(page.locator('#prompt-mobile-Rough_Positive_Prompt')).toBeHidden()
+
+    // Switch field via heading dropdown to Rough Prompt (mapping id 2)
+    await fieldSelect.selectOption('2')
+    await expect(fieldSelect).toHaveValue('2')
+    await expect(page.locator('#prompt-mobile-Rough_Positive_Prompt')).toBeVisible()
+    await expect(page.locator('#prompt-mobile-Main_Positive_Prompt')).toBeHidden()
+
+    // Switch back to Main Positive Prompt (mapping id 1)
+    await fieldSelect.selectOption('1')
+    await expect(fieldSelect).toHaveValue('1')
+    await expect(page.locator('#prompt-mobile-Main_Positive_Prompt')).toBeVisible()
+  })
+
+  await test.step('[REQ-434/AC-9][REQ-434/AC-10][REQ-434/AC-11] 和訳ボトムシートの非モーダル表示・ハンドルリサイズ・自動更新', async () => {
+    const toggleBtn = page.getByTestId('mobile-translation-toggle-btn')
+    await expect(toggleBtn).toBeVisible()
+    await toggleBtn.click()
+
+    const sheet = page.getByTestId('mobile-translation-sheet')
+    const handle = page.getByTestId('mobile-translation-sheet-handle')
+    await expect(sheet).toBeVisible()
+    await expect(sheet).toContainText('モバイル和訳:1girl')
+
+    const initialBox = await sheet.boundingBox()
+    const handleBox = await handle.boundingBox()
+    expect(initialBox).not.toBeNull()
+    expect(handleBox).not.toBeNull()
+
+    // Pointer drag handle upward to increase height, then downward, and verify height tracks & persists
+    const startX = handleBox!.x + handleBox!.width / 2
+    const startY = handleBox!.y + handleBox!.height / 2
+    await page.mouse.move(startX, startY)
+    await page.mouse.down()
+    await page.mouse.move(startX, startY - 60, { steps: 4 })
+    await page.mouse.up()
+
+    const expandedBox = await sheet.boundingBox()
+    expect(expandedBox).not.toBeNull()
+    expect(expandedBox!.height).toBeGreaterThan(initialBox!.height + 30)
+
+    // Drag to the very top of the viewport and confirm prompt editor above is not completely hidden
+    const handleBox2 = await handle.boundingBox()
+    expect(handleBox2).not.toBeNull()
+    const startY2 = handleBox2!.y + handleBox2!.height / 2
+    await page.mouse.move(startX, startY2)
+    await page.mouse.down()
+    await page.mouse.move(startX, 5, { steps: 5 })
+    await page.mouse.up()
+
+    const maxBox = await sheet.boundingBox()
+    const activeEditor = page.locator('#prompt-mobile-Main_Positive_Prompt')
+    await activeEditor.scrollIntoViewIfNeeded()
+    const editorBox = await activeEditor.boundingBox()
+    expect(maxBox).not.toBeNull()
+    expect(editorBox).not.toBeNull()
+    expect(maxBox!.y).toBeGreaterThanOrEqual(200)
+    expect(editorBox!.y).toBeLessThan(maxBox!.y)
+
+    // Drag slightly downward and confirm the adjusted height is retained
+    const handleBox3 = await handle.boundingBox()
+    const startY3 = handleBox3!.y + handleBox3!.height / 2
+    await page.mouse.move(startX, startY3)
+    await page.mouse.down()
+    await page.mouse.move(startX, startY3 + 40, { steps: 4 })
+    await page.mouse.up()
+
+    const retainedBox = await sheet.boundingBox()
+    expect(retainedBox).not.toBeNull()
+    expect(retainedBox!.height).toBeLessThan(maxBox!.height - 20)
+
+    // While sheet is open, add & confirm a tag in the upper prompt editor -> sheet stays open and translation updates automatically
+    const tagInput = activeEditor.locator('input[type="text"]').first()
+    await tagInput.fill('masterpiece')
+    await tagInput.press('Enter')
+    await expect(sheet).toBeVisible()
+    await expect(sheet).toContainText('モバイル和訳:1girl, masterpiece')
+    const afterCommitBox = await sheet.boundingBox()
+    expect(Math.abs(afterCommitBox!.height - retainedBox!.height)).toBeLessThanOrEqual(2)
+
+    // Close translation sheet for the next step
+    await sheet.getByRole('button', { name: '閉じる' }).click()
+    await expect(sheet).toHaveCount(0)
+  })
+
+  await test.step('[REQ-434/AC-19] 360px展開チップ内操作が44x44px以上かつ固定バー・ボトムナビに隠れない', async () => {
+    const activeEditor = page.locator('#prompt-mobile-Main_Positive_Prompt')
+    const firstChip = activeEditor.locator('[data-ux-tag-chip="true"]').first()
+    await firstChip.click()
+
+    const chipPanel = activeEditor.locator('[data-ux-tag-chip-panel="true"]')
+    await expect(chipPanel).toBeVisible()
+
+    // Focus a button inside the expanded chip panel so the panel stays open while isInputFocused becomes false,
+    // making both the fixed mobile-action-bar and bottom navigation visible simultaneously.
+    const plusBtn = chipPanel.getByRole('button', { name: '+0.1' })
+    await plusBtn.focus()
+
+    const actionBar = page.getByTestId('mobile-action-bar')
+    const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' })
+    await expect(actionBar).toBeVisible()
+    await expect(mobileNav).toBeVisible()
+
+    await chipPanel.scrollIntoViewIfNeeded()
+
+    const actionBox = await actionBar.boundingBox()
+    const navBox = await mobileNav.boundingBox()
+    expect(actionBox).not.toBeNull()
+    expect(navBox).not.toBeNull()
+
+    const panelButtons = chipPanel.locator('button')
+    const btnCount = await panelButtons.count()
+    expect(btnCount).toBeGreaterThanOrEqual(7)
+
+    for (let i = 0; i < btnCount; i++) {
+      const btn = panelButtons.nth(i)
+      await expect(btn).toBeVisible()
+      const box = await btn.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.width, `chip panel button[${i}] width`).toBeGreaterThanOrEqual(44)
+      expect(box!.height, `chip panel button[${i}] height`).toBeGreaterThanOrEqual(44)
+      expect(box!.y + box!.height, `chip panel button[${i}] above action bar`).toBeLessThanOrEqual(actionBox!.y + 1)
+      expect(box!.y + box!.height, `chip panel button[${i}] above bottom nav`).toBeLessThanOrEqual(navBox!.y + 1)
+    }
+
+    // Verify buttons inside expanded chip are directly clickable without being intercepted by fixed bars
+    await plusBtn.click()
+    await expect(chipPanel.getByLabel('強度')).toHaveValue('1.1')
   })
 })

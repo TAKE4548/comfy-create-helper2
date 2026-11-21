@@ -1,15 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { useState } from 'react';
 import { TagChip } from '../TagChip';
 import { TagChipViewer } from '../../TagChipViewer';
-import { translateApi } from '../../../api/client';
-
-vi.mock('../../../api/client', () => ({
-  translateApi: {
-    translatePrompt: vi.fn().mockReturnValue(new Promise(() => {})),
-  },
-}));
 
 const mockSortableState = {
   isDragging: false,
@@ -34,6 +27,10 @@ describe('TagChip', () => {
   const mockOnDelete = vi.fn();
   const mockOnToggle = vi.fn();
   const mockOnDuplicate = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('renders text and active/inactive styles correctly', () => {
     // Active style
@@ -65,7 +62,7 @@ describe('TagChip', () => {
     expect(screen.getByText('inactive-tag')).toBeInTheDocument();
   });
 
-  it('enters editing mode on double click, focuses input, and calls onEdit on submit', () => {
+  it('[REQ-434/AC-13] enters expanded mode on double click, focuses textarea, and calls onEdit on Enter', () => {
     render(
       <TagChip
         id="1"
@@ -81,18 +78,19 @@ describe('TagChip', () => {
     const tagText = screen.getByText('editable-tag');
     fireEvent.doubleClick(tagText);
 
-    const input = screen.getByRole('textbox');
-    expect(input).toBeInTheDocument();
-    expect(input).toHaveValue('editable-tag');
+    const textarea = screen.getByRole('textbox', { name: 'タグ名編集' });
+    expect(textarea.tagName).toBe('TEXTAREA');
+    expect(textarea).toHaveValue('editable-tag');
 
     // Type and press Enter
-    fireEvent.change(input, { target: { value: 'edited-tag' } });
-    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    fireEvent.change(textarea, { target: { value: 'edited-tag' } });
+    fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter' });
 
     expect(mockOnEdit).toHaveBeenCalledWith('1', 'edited-tag');
+    expect(screen.queryByRole('textbox', { name: 'タグ名編集' })).not.toBeInTheDocument();
   });
 
-  it('calls onDelete if text is edited to be empty', () => {
+  it('restores original baseText if edited to be empty without calling onDelete', () => {
     render(
       <TagChip
         id="1"
@@ -108,11 +106,13 @@ describe('TagChip', () => {
     const tagText = screen.getByText('editable-tag');
     fireEvent.doubleClick(tagText);
 
-    const input = screen.getByRole('textbox');
-    fireEvent.change(input, { target: { value: '' } });
-    fireEvent.blur(input);
+    const textarea = screen.getByRole('textbox', { name: 'タグ名編集' });
+    fireEvent.change(textarea, { target: { value: '' } });
+    fireEvent.blur(textarea);
 
-    expect(mockOnDelete).toHaveBeenCalledWith('1');
+    expect(mockOnDelete).not.toHaveBeenCalled();
+    expect(mockOnEdit).not.toHaveBeenCalled();
+    expect(screen.getByText('editable-tag')).toBeInTheDocument();
   });
 
   it('calls onDelete when the delete button is clicked', () => {
@@ -337,7 +337,7 @@ describe('TagChip', () => {
     expect(screen.queryByText('強度 (Weight)')).not.toBeInTheDocument();
 
     // Reopen and click outside
-    fireEvent.click(tagText);
+    fireEvent.click(screen.getByText('escape-tag'));
     expect(screen.getByText('強度 (Weight)')).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByTestId('outside'));
     expect(screen.queryByText('強度 (Weight)')).not.toBeInTheDocument();
@@ -362,18 +362,22 @@ describe('TagChip', () => {
     const wordInput = screen.getByRole('textbox', { name: 'タグ名編集' });
     expect(wordInput).toHaveValue('looking back');
 
-    // Change word and press Enter
+    // Change word and press Enter (commits and collapses)
     fireEvent.change(wordInput, { target: { value: 'looking away' } });
     fireEvent.keyDown(wordInput, { key: 'Enter', code: 'Enter' });
 
     expect(mockOnEdit).toHaveBeenCalledWith('1', '(looking away:1.2)');
+    expect(screen.queryByRole('textbox', { name: 'タグ名編集' })).not.toBeInTheDocument();
 
-    // Test onBlur update
+    // Reopen and test external onBlur commit
     mockOnEdit.mockClear();
-    fireEvent.change(wordInput, { target: { value: 'solo' } });
-    fireEvent.blur(wordInput);
+    fireEvent.click(screen.getByText('(looking back:1.2)'));
+    const reopenedInput = screen.getByRole('textbox', { name: 'タグ名編集' });
+    fireEvent.change(reopenedInput, { target: { value: 'solo' } });
+    fireEvent.blur(reopenedInput, { relatedTarget: null });
 
     expect(mockOnEdit).toHaveBeenCalledWith('1', '(solo:1.2)');
+    expect(screen.queryByRole('textbox', { name: 'タグ名編集' })).not.toBeInTheDocument();
   });
 
   it('keeps a removed trailing period from returning after a submenu strength edit in anima mode', () => {
@@ -414,6 +418,7 @@ describe('TagChip', () => {
       />
     );
 
+    fireEvent.click(screen.getByText('word'));
     fireEvent.click(screen.getByRole('button', { name: '+0.5' }));
     expect(onEdit).toHaveBeenLastCalledWith('period-tag', '(word:1.5)');
   });
@@ -458,7 +463,7 @@ describe('TagChip', () => {
     const wordInput = screen.getByRole('textbox', { name: 'タグ名編集' });
     expect(wordInput).toHaveValue('masterpiece');
 
-    // Clear text and blur
+    // Clear text and blur -> restores original baseText and closes
     mockOnEdit.mockClear();
     mockOnDelete.mockClear();
     fireEvent.change(wordInput, { target: { value: '   ' } });
@@ -466,7 +471,7 @@ describe('TagChip', () => {
 
     expect(mockOnEdit).not.toHaveBeenCalled();
     expect(mockOnDelete).not.toHaveBeenCalled();
-    expect(wordInput).toHaveValue('masterpiece');
+    expect(screen.getByText('masterpiece')).toBeInTheDocument();
   });
 
   it('cancels word edit and closes submenu on Escape key in word input', () => {
@@ -595,7 +600,7 @@ describe('TagChip', () => {
     expect(mockOnDuplicate).not.toHaveBeenCalled();
   });
 
-  it('stops keyboard propagation in submenu container and closes submenu on Escape', () => {
+  it('stops keyboard propagation in expanded panel and closes panel on Escape', () => {
     render(
       <TagChip
         id="1"
@@ -608,30 +613,34 @@ describe('TagChip', () => {
       />
     );
 
-    // Open submenu
+    // Open expanded panel
     fireEvent.click(screen.getByText('container-key-tag'));
     const submenuHeading = screen.getByText('強度 (Weight)');
-    const submenuContainer = submenuHeading.closest('.absolute')!;
-    expect(submenuContainer).toBeInTheDocument();
+    const panelContainer = submenuHeading.closest('[data-ux-tag-chip-panel="true"]')!;
+    expect(panelContainer).toBeInTheDocument();
 
-    // Delete inside submenu container should not trigger onDelete
-    fireEvent.keyDown(submenuContainer, { key: 'Delete', code: 'Delete' });
+    // Delete inside panel container should not trigger onDelete
+    fireEvent.keyDown(panelContainer, { key: 'Delete', code: 'Delete' });
     expect(mockOnDelete).not.toHaveBeenCalled();
 
-    // Space inside submenu container should not trigger onToggle
-    fireEvent.keyDown(submenuContainer, { key: ' ', code: 'Space' });
+    // Space inside panel container should not trigger onToggle
+    fireEvent.keyDown(panelContainer, { key: ' ', code: 'Space' });
     expect(mockOnToggle).not.toHaveBeenCalled();
 
-    // Escape inside submenu container should close submenu without triggering parent shortcuts
-    fireEvent.keyDown(submenuContainer, { key: 'Escape', code: 'Escape' });
+    // Ctrl+D inside panel container should not trigger onDuplicate
+    fireEvent.keyDown(panelContainer, { key: 'd', code: 'KeyD', ctrlKey: true });
+    expect(mockOnDuplicate).not.toHaveBeenCalled();
+
+    // Escape inside panel container should close panel without triggering parent shortcuts
+    fireEvent.keyDown(panelContainer, { key: 'Escape', code: 'Escape' });
     expect(screen.queryByText('強度 (Weight)')).not.toBeInTheDocument();
   });
 
-  it('[REQ-304/AC-2] applies w-[360px] max-w-[calc(100vw-24px)] class to submenu container', () => {
+  it('[REQ-434/AC-4] removes translation button and TagChipTranslationCard from expanded panel', () => {
     render(
       <TagChip
         id="1"
-        text="width-tag"
+        text="no-translate-tag"
         enabled={true}
         onEdit={mockOnEdit}
         onDelete={mockOnDelete}
@@ -640,175 +649,165 @@ describe('TagChip', () => {
       />
     );
 
-    fireEvent.click(screen.getByText('width-tag'));
-    const submenuHeading = screen.getByText('強度 (Weight)');
-    const submenuContainer = submenuHeading.closest('.absolute')!;
-    expect(submenuContainer).toBeInTheDocument();
-    expect(submenuContainer.className).toContain('w-[360px]');
-    expect(submenuContainer.className).toContain('max-w-[calc(100vw-24px)]');
-  });
-
-  it('[REQ-304/AC-2] renders translation button in submenu header', () => {
-    render(
-      <TagChip
-        id="1"
-        text="translate-btn-tag"
-        enabled={true}
-        onEdit={mockOnEdit}
-        onDelete={mockOnDelete}
-        onToggle={mockOnToggle}
-        onDuplicate={mockOnDuplicate}
-      />
-    );
-
-    fireEvent.click(screen.getByText('translate-btn-tag'));
-    const translateBtn = screen.getByRole('button', { name: 'タグの和訳を閉じる' });
-    expect(translateBtn).toBeInTheDocument();
-    expect(translateBtn).toHaveTextContent('翻訳');
-  });
-
-  it('[REQ-304/AC-3] toggles TagChipTranslationCard when translation button is clicked', () => {
-    render(
-      <TagChip
-        id="1"
-        text="translate-open-tag"
-        enabled={true}
-        onEdit={mockOnEdit}
-        onDelete={mockOnDelete}
-        onToggle={mockOnToggle}
-        onDuplicate={mockOnDuplicate}
-      />
-    );
-
-    fireEvent.click(screen.getByText('translate-open-tag'));
-    const translateBtn = screen.getByRole('button', { name: 'タグの和訳を閉じる' });
-
-    // Opening the submenu automatically opens its translation card.
-    expect(screen.getByTestId('translation-card')).toBeInTheDocument();
-
-    // The button still lets the user hide and show the card.
-    fireEvent.click(translateBtn);
-    expect(screen.queryByTestId('translation-card')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'タグの和訳を表示' })).toBeInTheDocument();
-
-    // Click translation button again -> reopens translation card
-    fireEvent.click(screen.getByRole('button', { name: 'タグの和訳を表示' }));
-    expect(screen.getByTestId('translation-card')).toBeInTheDocument();
-  });
-
-  it('[REQ-304/AC-8] unmounts translation card when parent submenu is closed', () => {
-    render(
-      <TagChip
-        id="1"
-        text="translate-close-tag"
-        enabled={true}
-        onEdit={mockOnEdit}
-        onDelete={mockOnDelete}
-        onToggle={mockOnToggle}
-        onDuplicate={mockOnDuplicate}
-      />
-    );
-
-    // Open submenu and open translation card
-    fireEvent.click(screen.getByText('translate-close-tag'));
-    const translateBtn = screen.getByRole('button', { name: 'タグの和訳を閉じる' });
-    expect(screen.getByTestId('translation-card')).toBeInTheDocument();
-
-    // Close submenu via Escape on submenu container
-    const submenuHeading = screen.getByText('強度 (Weight)');
-    const submenuContainer = submenuHeading.closest('.absolute')!;
-    fireEvent.keyDown(submenuContainer, { key: 'Escape', code: 'Escape' });
-
-    // Both submenu and translation card should be unmounted
-    expect(screen.queryByText('強度 (Weight)')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('no-translate-tag'));
+    expect(screen.queryByRole('button', { name: /翻訳|和訳/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('翻訳')).not.toBeInTheDocument();
     expect(screen.queryByTestId('translation-card')).not.toBeInTheDocument();
   });
 
-  it('translates only committed input and keeps the card open when focus leaves the input', () => {
-    const StatefulTagChip = () => {
-      const [text, setText] = useState('original-tag');
-      return (
-        <TagChip
-          id="1"
-          text={text}
-          enabled={true}
-          onEdit={(_, nextText) => setText(nextText)}
-          onDelete={mockOnDelete}
-          onToggle={mockOnToggle}
-          onDuplicate={mockOnDuplicate}
-        />
-      );
-    };
+  it('[REQ-434/AC-13] expands in-place with w-full basis-full and a single textarea (no popover)', () => {
+    const { container } = render(
+      <TagChip
+        id="1"
+        text="(inline-expand:1.2)"
+        enabled={true}
+        onEdit={mockOnEdit}
+        onDelete={mockOnDelete}
+        onToggle={mockOnToggle}
+        onDuplicate={mockOnDuplicate}
+      />
+    );
 
-    render(<StatefulTagChip />);
-    fireEvent.click(screen.getByText('original-tag'));
-    expect(screen.getByTestId('translation-card')).toBeInTheDocument();
+    const chipEl = container.querySelector('[data-ux-tag-chip="true"]') as HTMLElement;
+    expect(chipEl.className).toContain('px-2.5');
+    expect(chipEl.className).toContain('py-1');
+    expect(chipEl.className).toContain('gap-1.5');
+    expect(chipEl.className).not.toContain('basis-full');
 
-    const translatePrompt = vi.mocked(translateApi.translatePrompt);
-    translatePrompt.mockClear();
-    const wordInput = screen.getByRole('textbox', { name: 'タグ名編集' });
-    fireEvent.change(wordInput, { target: { value: 'edited-tag' } });
-    expect(translatePrompt).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('(inline-expand:1.2)'));
 
-    fireEvent.keyDown(wordInput, { key: 'Enter', code: 'Enter' });
-    expect(translatePrompt).toHaveBeenCalled();
-    expect(JSON.stringify(translatePrompt.mock.calls)).toContain('edited-tag');
-    expect(screen.getByTestId('translation-card')).toBeInTheDocument();
+    expect(chipEl.className).toContain('w-full');
+    expect(chipEl.className).toContain('basis-full');
+    expect(container.querySelector('.absolute')).not.toBeInTheDocument();
 
-    const callCountAfterTextCommit = translatePrompt.mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: '+0.1' }));
-    expect(translatePrompt).toHaveBeenCalledTimes(callCountAfterTextCommit);
-    expect(screen.getByTestId('translation-card')).toBeInTheDocument();
+    const textboxes = screen.getAllByRole('textbox');
+    expect(textboxes).toHaveLength(1);
+    expect(textboxes[0].tagName).toBe('TEXTAREA');
+    expect(textboxes[0]).toHaveValue('inline-expand');
   });
 
-  it('commits on blur once, while Escape cancels the draft and closes both menu and card', () => {
+  it('[REQ-434/AC-14] wraps long tags, auto-resizes up to 4 lines (112px), and scrolls vertically when overflowing', () => {
+    const longTag = 'very_long_descriptive_tag_'.repeat(6); // > 120 chars
+    expect(longTag.length).toBeGreaterThanOrEqual(120);
+
+    render(
+      <TagChip
+        id="long-1"
+        text={longTag}
+        enabled={true}
+        onEdit={mockOnEdit}
+        onDelete={mockOnDelete}
+        onToggle={mockOnToggle}
+        onDuplicate={mockOnDuplicate}
+      />
+    );
+
+    fireEvent.click(screen.getByText(longTag));
+    const textarea = screen.getByRole('textbox', { name: 'タグ名編集' }) as HTMLTextAreaElement;
+
+    expect(textarea.className).toContain('whitespace-pre-wrap');
+    expect(textarea.className).toContain('break-words');
+    expect(textarea.className).toContain('overflow-x-hidden');
+    expect(textarea.className).toContain('overflow-y-auto');
+    expect(textarea.className).toContain('resize-none');
+    expect(textarea.className).toContain('leading-6');
+    expect(textarea.className).toContain('max-h-[7rem]');
+
+    // Simulate scrollHeight growing beyond 4 lines (112px)
+    Object.defineProperty(textarea, 'scrollHeight', { configurable: true, value: 180 });
+    fireEvent.change(textarea, { target: { value: `${longTag}extra` } });
+    expect(textarea.style.height).toBe('112px');
+
+    // Simulate scrollHeight within 4 lines
+    Object.defineProperty(textarea, 'scrollHeight', { configurable: true, value: 72 });
+    fireEvent.change(textarea, { target: { value: 'shorter tag' } });
+    expect(textarea.style.height).toBe('72px');
+  });
+
+  it('[REQ-434/AC-15] reverts to plain base tag when weight is set to 1.0 in expanded panel', () => {
+    render(
+      <TagChip
+        id="w-1"
+        text="(masterpiece:1.2)"
+        enabled={true}
+        onEdit={mockOnEdit}
+        onDelete={mockOnDelete}
+        onToggle={mockOnToggle}
+        onDuplicate={mockOnDuplicate}
+      />
+    );
+
+    fireEvent.click(screen.getByText('(masterpiece:1.2)'));
+    const numInput = screen.getByRole('spinbutton');
+    fireEvent.change(numInput, { target: { value: '1.0' } });
+    fireEvent.keyDown(numInput, { key: 'Enter', code: 'Enter' });
+
+    expect(mockOnEdit).toHaveBeenCalledWith('w-1', 'masterpiece');
+  });
+
+  it('[REQ-434/AC-16] commits on non-IME Enter and external blur, cancels on Escape, and ignores IME Enter', () => {
     const onEdit = vi.fn();
-    const StatefulTagChip = () => {
-      const [text, setText] = useState('blur-tag');
-      return (
+    const { container } = render(
+      <div>
+        <button type="button" data-testid="external-focus">External</button>
         <TagChip
-          id="1"
-          text={text}
+          id="ime-1"
+          text="(initial:1.2)"
           enabled={true}
-          onEdit={(id, nextText) => {
-            onEdit(id, nextText);
-            setText(nextText);
-          }}
+          onEdit={onEdit}
           onDelete={mockOnDelete}
           onToggle={mockOnToggle}
           onDuplicate={mockOnDuplicate}
         />
-      );
-    };
+      </div>
+    );
 
-    render(<StatefulTagChip />);
-    fireEvent.click(screen.getByText('blur-tag'));
-    const wordInput = screen.getByRole('textbox', { name: 'タグ名編集' });
-    fireEvent.change(wordInput, { target: { value: 'blurred-tag' } });
-    fireEvent.blur(wordInput);
-    fireEvent.keyDown(wordInput, { key: 'Enter', code: 'Enter' });
+    fireEvent.click(screen.getByText('(initial:1.2)'));
+    const textarea = screen.getByRole('textbox', { name: 'タグ名編集' });
+    fireEvent.change(textarea, { target: { value: '変換候補' } });
 
+    // 1. Japanese IME composition Enter (isComposing / keyCode 229 / compositionStart)
+    fireEvent.compositionStart(textarea);
+    fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter', keyCode: 229 });
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'タグ名編集' })).toBeInTheDocument();
+
+    fireEvent.compositionEnd(textarea);
+    fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter', isComposing: true });
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'タグ名編集' })).toBeInTheDocument();
+
+    // 2. Modified Enter (Shift+Enter) should not commit & close
+    fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter', shiftKey: true });
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'タグ名編集' })).toBeInTheDocument();
+
+    // 3. Blur to a button inside the same chip panel keeps panel open
+    const copyBtn = screen.getByRole('button', { name: 'タグをコピー' });
+    fireEvent.blur(textarea, { relatedTarget: copyBtn });
+    expect(screen.getByRole('textbox', { name: 'タグ名編集' })).toBeInTheDocument();
+
+    // 4. Escape cancels draft and closes without calling onEdit
+    fireEvent.keyDown(textarea, { key: 'Escape', code: 'Escape' });
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox', { name: 'タグ名編集' })).not.toBeInTheDocument();
+
+    // 5. Reopen, edit, and external blur commits once preserving weight and closes
+    fireEvent.click(screen.getByText('(initial:1.2)'));
+    const textarea2 = screen.getByRole('textbox', { name: 'タグ名編集' });
+    fireEvent.change(textarea2, { target: { value: 'committed' } });
+    fireEvent.blur(textarea2, { relatedTarget: screen.getByTestId('external-focus') });
     expect(onEdit).toHaveBeenCalledTimes(1);
-    expect(onEdit).toHaveBeenCalledWith('1', 'blurred-tag');
-    expect(screen.getByTestId('translation-card')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'タグ名編集' }), {
-      target: { value: 'discarded-tag' },
-    });
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'タグ名編集' }), {
-      key: 'Escape',
-      code: 'Escape',
-    });
-    expect(onEdit).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('translation-card')).not.toBeInTheDocument();
-    expect(screen.queryByText('強度 (Weight)')).not.toBeInTheDocument();
+    expect(onEdit).toHaveBeenCalledWith('ime-1', '(committed:1.2)');
+    expect(screen.queryByRole('textbox', { name: 'タグ名編集' })).not.toBeInTheDocument();
+    expect(container.querySelector('[data-ux-tag-chip="true"]')).toBeInTheDocument();
   });
 
-  it('closes the submenu and translation card on an outside click', () => {
+  it('[REQ-434/AC-17] stops propagation of Backspace, Delete, Space, and Ctrl+D inside expanded textarea', () => {
     render(
       <TagChip
-        id="1"
-        text="outside-click-tag"
+        id="prop-1"
+        text="prop-tag"
         enabled={true}
         onEdit={mockOnEdit}
         onDelete={mockOnDelete}
@@ -817,11 +816,17 @@ describe('TagChip', () => {
       />
     );
 
-    fireEvent.click(screen.getByText('outside-click-tag'));
-    expect(screen.getByTestId('translation-card')).toBeInTheDocument();
-    fireEvent.mouseDown(document.body);
-    expect(screen.queryByTestId('translation-card')).not.toBeInTheDocument();
-    expect(screen.queryByText('強度 (Weight)')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('prop-tag'));
+    const textarea = screen.getByRole('textbox', { name: 'タグ名編集' });
+
+    fireEvent.keyDown(textarea, { key: 'Backspace', code: 'Backspace' });
+    fireEvent.keyDown(textarea, { key: 'Delete', code: 'Delete' });
+    fireEvent.keyDown(textarea, { key: ' ', code: 'Space' });
+    fireEvent.keyDown(textarea, { key: 'd', code: 'KeyD', ctrlKey: true });
+
+    expect(mockOnDelete).not.toHaveBeenCalled();
+    expect(mockOnToggle).not.toHaveBeenCalled();
+    expect(mockOnDuplicate).not.toHaveBeenCalled();
   });
 
   describe('Hit-Slop and touch feedback', () => {
@@ -852,7 +857,7 @@ describe('TagChip', () => {
       expect(chipEl?.className).toContain('focus-visible:ring-[#7C6FDD]');
     });
 
-    it('[REQ-338/AC-5] opens submenu when clicking chip body / hit-slop outside text', () => {
+    it('[REQ-338/AC-5] opens expanded panel when clicking chip body / hit-slop outside text', () => {
       const { container } = render(
         <TagChip
           id="1"
@@ -867,8 +872,8 @@ describe('TagChip', () => {
 
       const chipEl = container.querySelector('[data-ux-tag-chip="true"]')!;
       fireEvent.click(chipEl);
-      expect(screen.getByTestId('translation-card')).toBeInTheDocument();
-      expect(chipEl.className).toContain('before:-inset-0.5');
+      expect(screen.getByRole('textbox', { name: 'タグ名編集' })).toBeInTheDocument();
+      expect(chipEl.className).not.toContain('before:-inset-0.5');
       expect(chipEl.className).not.toContain('active:scale-[0.97]');
     });
 
@@ -923,7 +928,7 @@ describe('TagChip', () => {
       expect(screen.getByText('強度 (Weight)')).toBeInTheDocument();
     });
 
-    it('[REQ-357/AC-1] does not toggle menu when clicking drag handle', () => {
+    it('[REQ-357/AC-1] does not expand when clicking drag handle', () => {
       render(
         <TagChip
           id="1"
@@ -938,10 +943,10 @@ describe('TagChip', () => {
 
       const handle = screen.getByLabelText('並び替えハンドル');
       fireEvent.click(handle);
-      expect(screen.queryByTestId('translation-card')).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: 'タグ名編集' })).not.toBeInTheDocument();
     });
 
-    it('[REQ-338/AC-5] disables active scale and hit-slop while in editing mode', () => {
+    it('[REQ-338/AC-5] disables active scale and hit-slop while in expanded mode', () => {
       render(
         <TagChip
           id="1"
@@ -955,7 +960,7 @@ describe('TagChip', () => {
       );
 
       fireEvent.doubleClick(screen.getByText('editing-tag'));
-      const chipEl = screen.getByRole('textbox').closest('[data-ux-tag-chip="true"]');
+      const chipEl = screen.getByRole('textbox', { name: 'タグ名編集' }).closest('[data-ux-tag-chip="true"]');
       expect(chipEl?.className).not.toContain('before:-inset-0.5');
       expect(chipEl?.className).not.toContain('active:scale-[0.97]');
     });
@@ -1008,7 +1013,7 @@ describe('TagChip', () => {
     });
   });
 
-  describe('REQ-371: TagChip mobile stacking and flip submenu', () => {
+  describe('REQ-434: TagChip mobile 44px controls, scrollIntoView, and core capabilities', () => {
     it('[REQ-371/AC-3] sets inline style zIndex to 30 when isDragging is true (below fixed bar z-40)', () => {
       mockSortableState.isDragging = true;
       try {
@@ -1031,76 +1036,11 @@ describe('TagChip', () => {
       }
     });
 
-    it('[REQ-371/AC-4] applies bottom-full mb-1.5 when chip is near bottom edge, keeping all controls fully accessible', () => {
-      const onEdit = vi.fn();
-      const onDelete = vi.fn();
-      const onToggle = vi.fn();
-      const onDuplicate = vi.fn();
-
+    it('[REQ-434/AC-19] applies 44x44px mobile touch targets and calls scrollIntoView({ block: "nearest" }) on expand', () => {
       const { container } = render(
         <TagChip
-          id="flip-chip"
-          text="flip-tag"
-          enabled={true}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onToggle={onToggle}
-          onDuplicate={onDuplicate}
-        />
-      );
-
-      const chip = container.querySelector('[data-ux-tag-chip="true"]') as HTMLElement;
-      vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue({
-        left: 20,
-        right: 120,
-        top: 680,
-        bottom: 720,
-        width: 100,
-        height: 40,
-        x: 20,
-        y: 680,
-        toJSON: () => {},
-      });
-      const origHeight = window.innerHeight;
-      window.innerHeight = 800;
-
-      try {
-        fireEvent.click(chip);
-
-        const submenu = screen.getByLabelText('タグ名編集').closest('.absolute') as HTMLElement;
-        expect(submenu).toBeInTheDocument();
-        expect(submenu.className).toContain('bottom-full');
-        expect(submenu.className).toContain('mb-1.5');
-        expect(submenu.className).not.toContain('top-full');
-        expect(submenu.className).not.toContain('mt-1.5');
-
-        // All controls in submenu are present and interactive:
-        const wordInput = screen.getByLabelText('タグ名編集') as HTMLInputElement;
-        expect(wordInput).toBeInTheDocument();
-        fireEvent.change(wordInput, { target: { value: 'edited-tag' } });
-        fireEvent.keyDown(wordInput, { key: 'Enter' });
-        expect(onEdit).toHaveBeenCalledWith('flip-chip', 'edited-tag');
-
-        const copyBtn = screen.getByLabelText('タグをコピー');
-        expect(copyBtn).toBeInTheDocument();
-
-        const plusButton = screen.getByRole('button', { name: '+0.1' });
-        expect(plusButton).toBeInTheDocument();
-        fireEvent.click(plusButton);
-        expect(onEdit).toHaveBeenCalled();
-
-        const deleteBtn = screen.getByLabelText('タグ flip-tag を削除');
-        expect(deleteBtn).toBeInTheDocument();
-      } finally {
-        window.innerHeight = origHeight;
-      }
-    });
-
-    it('[REQ-371/AC-7] maintains top-full mt-1.5 on desktop or when there is sufficient bottom margin', () => {
-      const { container } = render(
-        <TagChip
-          id="normal-chip"
-          text="normal-tag"
+          id="mobile-chip"
+          text="mobile-tag"
           enabled={true}
           onEdit={mockOnEdit}
           onDelete={mockOnDelete}
@@ -1110,80 +1050,28 @@ describe('TagChip', () => {
       );
 
       const chip = container.querySelector('[data-ux-tag-chip="true"]') as HTMLElement;
-      vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue({
-        left: 50,
-        right: 150,
-        top: 50,
-        bottom: 90,
-        width: 100,
-        height: 40,
-        x: 50,
-        y: 50,
-        toJSON: () => {},
-      });
-      const origHeight = window.innerHeight;
-      const origWidth = window.innerWidth;
-      window.innerHeight = 900;
-      window.innerWidth = 1024;
+      const scrollSpy = vi.fn();
+      chip.scrollIntoView = scrollSpy;
 
-      try {
-        fireEvent.click(chip);
+      fireEvent.click(screen.getByText('mobile-tag'));
 
-        const submenu = screen.getByLabelText('タグ名編集').closest('.absolute') as HTMLElement;
-        expect(submenu).toBeInTheDocument();
-        expect(submenu.className).toContain('top-full');
-        expect(submenu.className).toContain('mt-1.5');
-        expect(submenu.className).not.toContain('bottom-full');
-        expect(submenu.className).not.toContain('mb-1.5');
-      } finally {
-        window.innerHeight = origHeight;
-        window.innerWidth = origWidth;
-      }
-    });
+      expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest' });
 
-    it('[REQ-371/AC-4] [RedTeam] RT-2 safely falls back upward when chip bottom is at extreme viewport bottom margin without error', () => {
-      const { container } = render(
-        <TagChip
-          id="rt2-chip"
-          text="rt2-tag"
-          enabled={true}
-          onEdit={mockOnEdit}
-          onDelete={mockOnDelete}
-          onToggle={mockOnToggle}
-          onDuplicate={mockOnDuplicate}
-        />
-      );
+      const controls: HTMLElement[] = [
+        screen.getByRole('button', { name: 'タグをコピー' }),
+        screen.getByRole('button', { name: '有効' }),
+        screen.getByRole('button', { name: 'タグ mobile-tag を削除' }),
+        screen.getByRole('spinbutton'),
+        screen.getByRole('button', { name: '-0.3' }),
+        screen.getByRole('button', { name: '-0.1' }),
+        screen.getByRole('button', { name: '+0.1' }),
+        screen.getByRole('button', { name: '+0.3' }),
+      ];
 
-      const chip = container.querySelector('[data-ux-tag-chip="true"]') as HTMLElement;
-      const origHeight = window.innerHeight;
-      window.innerHeight = 800;
-
-      // Chip bottom is within 10px of viewport bottom (bottom = 790 out of 800)
-      vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue({
-        left: 20,
-        right: 120,
-        top: 760,
-        bottom: 790,
-        width: 100,
-        height: 30,
-        x: 20,
-        y: 760,
-        toJSON: () => {},
-      });
-
-      try {
-        expect(() => {
-          fireEvent.click(chip);
-        }).not.toThrow();
-
-        const submenu = screen.getByLabelText('タグ名編集').closest('.absolute') as HTMLElement;
-        expect(submenu).toBeInTheDocument();
-        expect(submenu.className).toContain('bottom-full');
-        expect(submenu.className).toContain('mb-1.5');
-        expect(submenu.className).not.toContain('top-full');
-        expect(submenu.className).not.toContain('mt-1.5');
-      } finally {
-        window.innerHeight = origHeight;
+      for (const ctrl of controls) {
+        expect(ctrl.className).toContain('min-h-[44px]');
+        expect(ctrl.className).toContain('min-w-[44px]');
+        expect(ctrl.className).toContain('touch-manipulation');
       }
     });
 
@@ -1207,13 +1095,13 @@ describe('TagChip', () => {
 
       expect(screen.getByText('(masterpiece:1.2)')).toBeInTheDocument();
 
-      // Double-click to enter edit mode
+      // Double-click to enter expanded edit mode (preserves weight)
       fireEvent.doubleClick(screen.getByText('(masterpiece:1.2)'));
-      const editInput = screen.getByDisplayValue('(masterpiece:1.2)');
-      expect(editInput).toBeInTheDocument();
-      fireEvent.change(editInput, { target: { value: '(masterpiece:1.3)' } });
-      fireEvent.keyDown(editInput, { key: 'Enter' });
-      expect(onEdit).toHaveBeenCalledWith('core-1', '(masterpiece:1.3)');
+      const editTextarea = screen.getByRole('textbox', { name: 'タグ名編集' });
+      expect(editTextarea).toHaveValue('masterpiece');
+      fireEvent.change(editTextarea, { target: { value: 'high quality' } });
+      fireEvent.keyDown(editTextarea, { key: 'Enter' });
+      expect(onEdit).toHaveBeenCalledWith('core-1', '(high quality:1.2)');
 
       // Delete button
       const deleteBtn = screen.getByLabelText('タグ (masterpiece:1.2) を削除');

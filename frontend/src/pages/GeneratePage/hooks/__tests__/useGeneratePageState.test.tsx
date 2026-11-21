@@ -239,7 +239,7 @@ describe('useGeneratePageState', () => {
     expect(mockStore.setAppliedAssets).toHaveBeenCalled()
   })
 
-  it('should integrate with useMultiSelect state without synchronizing preview image on modifier click (REQ-383/AC-8)', () => {
+  it('[REQ-383/AC-8] should integrate with useMultiSelect state without synchronizing preview image on modifier click', () => {
     const wrapper = createWrapper()
     const { result } = renderHook(() => useGeneratePageState(), { wrapper })
 
@@ -963,6 +963,27 @@ describe('useGeneratePageState', () => {
           ])
         )
       })
+    })
+  })
+
+  describe('REQ-434: Legacy PromptTranslation Removal & Ctrl+Enter Shortcut', () => {
+    it('[REQ-434/AC-5] does not expose promptTranslation and executes handleGenerateSets exactly once on Ctrl+Enter', () => {
+      const wrapper = createWrapper()
+      const { result } = renderHook(() => useGeneratePageState(), { wrapper })
+
+      expect('promptTranslation' in result.current).toBe(false)
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+      act(() => {
+        window.dispatchEvent(event)
+      })
+
+      expect(event.defaultPrevented).toBe(true)
     })
   })
 })

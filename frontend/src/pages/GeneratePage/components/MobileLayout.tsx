@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, useContext } from 'react'
+import { QueryClient, QueryClientProvider, QueryClientContext } from '@tanstack/react-query'
 import type { WorkflowMapping } from '../../../api/types'
 import { useGenerationStore } from '../../../store/useGenerationStore'
 import { useAppLifecycleSync } from '../../../hooks/useAppLifecycleSync'
 import {
   Library, Loader2, Redo2, Plus, Undo2,
-  ChevronRight, ChevronDown, Zap, Camera, AlertTriangle
+  Zap, Camera, AlertTriangle
 } from 'lucide-react'
 import type { useGeneratePageState } from '../hooks/useGeneratePageState'
 import { PageHeader } from '../../../components/common/PageHeader'
@@ -15,12 +16,16 @@ import { AuditPanel } from './AuditPanel'
 import { MappingErrorPanel } from './MappingErrorPanel'
 import { ParamPanel } from './ParamPanel'
 import { TagChipEditor } from '../../../components/TagChipEditor'
+import { chipsToString } from '../../../components/TagChipEditor/useChipParser'
 import { PromptSectionClipboardMenu } from './PromptSectionClipboardMenu'
 import { PromptTemplateSplitEditor } from './PromptTemplateSplitEditor'
 import { isWorkflowTemplateActive } from '../../../utils/promptTemplateEngine'
 import { GenerateModalsOverlay } from '../sections/GenerateModalsOverlay'
 import { GenerationGallerySection } from '../sections/GenerationGallerySection'
 import { MobileImageSheet } from './MobileImageSheet'
+import { MobileTranslationSheet, clampSheetHeight } from './MobileTranslationSheet'
+import { useFieldTranslation } from '../hooks/useFieldTranslation'
+import { useMappingStageGroups } from '../../../hooks/useMappingStageGroups'
 import { generateNextProfileName } from '../../../utils/profileUtils'
 import { useSystemStats } from '../../../hooks/useSystemStats'
 import { isActiveJobStatus, selectMobileOverallProgress, selectProgress, selectUnconfirmedJobs, selectWait } from '../../../utils/generationSelectors'
@@ -32,7 +37,27 @@ import { createPresetTabClosePlan, type PresetTabCloseMode } from '../../../stor
 
 type StateProps = ReturnType<typeof useGeneratePageState>
 
+const fallbackMobileQueryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+})
+
 export const MobileLayout = ({
+  state,
+}: {
+  state: StateProps
+}) => {
+  const existingQueryClient = useContext(QueryClientContext)
+  if (!existingQueryClient) {
+    return (
+      <QueryClientProvider client={fallbackMobileQueryClient}>
+        <MobileLayoutInner state={state} />
+      </QueryClientProvider>
+    )
+  }
+  return <MobileLayoutInner state={state} />
+}
+
+const MobileLayoutInner = ({
   state,
 }: {
   state: StateProps
@@ -100,7 +125,6 @@ export const MobileLayout = ({
     openSnapshotRestoreModal,
     handleUpdateMapping,
     handleGenerateSets,
-    getIsRoleCollapsed,
     setRoleCollapsed,
     handleSaveDefaultParams,
     handleResetDefaultParams,
@@ -108,7 +132,6 @@ export const MobileLayout = ({
     updateWorkflowMutation,
     isAnimaMode,
     setIsAnimaMode,
-    promptTranslation,
   } = state
 
   const [showCopyModal, setShowCopyModal] = useState(false)
@@ -402,6 +425,66 @@ export const MobileLayout = ({
     return ((textMappings as WorkflowMapping[]) || []).filter((m: WorkflowMapping) => !m.role || !assignedTargetRoles.has(m.role))
   }, [isTemplateActive, textMappings, assignedTargetRoles])
 
+  const promptStageGroups = useMappingStageGroups(displayPromptMappings, mappingMasters, true)
+  const promptFieldOptions = useMemo(() => {
+    const roleCounts = new Map<string, number>()
+    for (const m of displayPromptMappings) {
+      if (m.role) {
+        roleCounts.set(m.role, (roleCounts.get(m.role) ?? 0) + 1)
+      }
+    }
+    const options: Array<{
+      mapping: WorkflowMapping
+      label: string
+      domId: string
+      isNegative: boolean
+    }> = []
+    for (const group of promptStageGroups) {
+      for (const m of group.mappings) {
+        const itemName = m.display_name?.trim()
+          ? m.display_name
+          : m.param_name?.trim() || m.role?.trim() || 'プロンプト'
+        const label =
+          group.stageKey !== 'unknown' && group.stageName
+            ? `${group.stageName} / ${itemName}`
+            : itemName
+        const isDuplicateRole = Boolean(m.role && (roleCounts.get(m.role) ?? 0) > 1)
+        const domId = isDuplicateRole
+          ? `prompt-mobile-${m.role!}-${m.id}`
+          : `prompt-mobile-${m.role!}`
+        const isNegative = Boolean(m.role?.toLowerCase().includes('negative'))
+        options.push({ mapping: m, label, domId, isNegative })
+      }
+    }
+    return options
+  }, [displayPromptMappings, promptStageGroups])
+
+  const [activePromptMappingId, setActivePromptMappingId] = useState<number | null>(() => {
+    const matched = displayPromptMappings.find((m) => m.role === activePromptTab)
+    return (matched ?? displayPromptMappings[0])?.id ?? null
+  })
+
+  useEffect(() => {
+    if (promptFieldOptions.length === 0) {
+      setActivePromptMappingId(null)
+      return
+    }
+    setActivePromptMappingId((prev) => {
+      const currentOption = promptFieldOptions.find((o) => o.mapping.id === prev)
+      if (currentOption && (!activePromptTab || currentOption.mapping.role === activePromptTab)) {
+        return prev
+      }
+      const byRole = promptFieldOptions.find((o) => o.mapping.role === activePromptTab)
+      if (byRole) {
+        return byRole.mapping.id
+      }
+      if (currentOption) {
+        return prev
+      }
+      return promptFieldOptions[0].mapping.id
+    })
+  }, [promptFieldOptions, activePromptTab])
+
   useEffect(() => {
     if (isTemplateActive && displayPromptMappings.length > 0) {
       if (!displayPromptMappings.some((m: WorkflowMapping) => m.role === activePromptTab)) {
@@ -411,15 +494,72 @@ export const MobileLayout = ({
   }, [isTemplateActive, displayPromptMappings, activePromptTab, setActivePromptTab])
 
   const activeSet = sets.find((s) => String(s.id) === String(activeSetId))
-  const activePromptTabMapping = displayPromptMappings.find((m: WorkflowMapping) => m.role === activePromptTab)
-  const isCollapsed = activePromptTabMapping ? getIsRoleCollapsed(activePromptTabMapping.role!) : true
-  const isNegative = activePromptTabMapping?.role?.toLowerCase().includes('negative')
+  const activeFieldOption = useMemo(
+    () =>
+      promptFieldOptions.find((o) => o.mapping.id === activePromptMappingId) ??
+      promptFieldOptions.find((o) => o.mapping.role === activePromptTab) ??
+      promptFieldOptions[0] ??
+      null,
+    [promptFieldOptions, activePromptMappingId, activePromptTab]
+  )
+  const activePromptTabMapping = activeFieldOption?.mapping ?? null
+
+  const fieldTranslation = useFieldTranslation()
+  const [isTranslationSheetOpen, setIsTranslationSheetOpen] = useState(false)
+  const isTranslationSheetOpenRef = useRef(isTranslationSheetOpen)
+  isTranslationSheetOpenRef.current = isTranslationSheetOpen
+  const [translationSheetHeight, setTranslationSheetHeight] = useState<number>(() => {
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800
+    return clampSheetHeight(Math.round(vh * 0.32), vh, 54)
+  })
+
+  const getEffectivePromptText = useCallback(
+    (role: string) => {
+      const chips = promptChips?.[role]
+      if (chips && chips.length > 0) {
+        return chipsToString(chips, isAnimaMode)
+      }
+      return paramValues[role] ?? ''
+    },
+    [promptChips, isAnimaMode, paramValues]
+  )
+
+  const handleToggleTranslationSheet = useCallback(() => {
+    setIsTranslationSheetOpen((prev) => {
+      const next = !prev
+      if (next && activePromptTabMapping?.role) {
+        void fieldTranslation.translate(getEffectivePromptText(activePromptTabMapping.role))
+      }
+      return next
+    })
+  }, [activePromptTabMapping, fieldTranslation, getEffectivePromptText])
+
+  const handleSelectPromptField = useCallback(
+    (nextMappingId: number) => {
+      const selected = promptFieldOptions.find((o) => o.mapping.id === nextMappingId)
+      if (!selected) return
+      setActivePromptMappingId(selected.mapping.id)
+      setActivePromptTab(selected.mapping.role || '')
+      if (isTranslationSheetOpenRef.current && selected.mapping.role) {
+        void fieldTranslation.translate(getEffectivePromptText(selected.mapping.role))
+      }
+    },
+    [promptFieldOptions, setActivePromptTab, fieldTranslation, getEffectivePromptText]
+  )
 
   return (
     <div
       ref={mainContainerRef}
       className="flex flex-col h-[100dvh] overflow-y-auto overscroll-contain overscroll-y-contain scroll-pb-[calc(54px+env(safe-area-inset-bottom)+72px)] pb-[calc(54px+env(safe-area-inset-bottom)+72px)] bg-surface relative w-full"
-      style={{ overscrollBehaviorY: 'contain' }}
+      style={{
+        overscrollBehaviorY: 'contain',
+        ...(isTranslationSheetOpen
+          ? {
+              paddingBottom: `calc(54px + env(safe-area-inset-bottom) + ${translationSheetHeight}px + 16px)`,
+              scrollPaddingBottom: `calc(54px + env(safe-area-inset-bottom) + ${translationSheetHeight}px + 16px)`,
+            }
+          : {}),
+      }}
       onFocus={(e) => {
         if (isTextInput(e.target)) {
           setIsInputFocused(true)
@@ -717,109 +857,114 @@ export const MobileLayout = ({
             tagSets={tagSets}
             activeBaseModelId={workflow?.target_base_model_id}
             addAppliedAsset={addAppliedAsset}
-            onOpenTranslation={promptTranslation?.openTranslation}
             onOpenSaveAsTagSet={setSaveAsTagSetRole}
           />
         </div>
       )}
 
-      {/* Mobile Prompt Tabs */}
-      {displayPromptMappings.length > 0 && (
-        <div className="px-3 py-1.5 border-b border-[rgba(255,255,255,0.06)] bg-surface-2/40">
-          <div className="flex overflow-x-auto whitespace-nowrap gap-2 py-2 no-scrollbar">
-            {displayPromptMappings.map((m: WorkflowMapping) => (
-              <button key={m.id} type="button" data-tap-target-exempt onClick={() => setActivePromptTab(m.role || '')}
-                className={`relative h-7 px-2.5 touch-manipulation before:absolute before:content-[''] before:inset-x-0 before:-inset-y-[9px] text-xs rounded-full border transition-all shrink-0 whitespace-nowrap ${activePromptTab === m.role ? 'border-accent-green bg-accent-green/10 text-accent-green font-medium' : 'border-[rgba(255,255,255,0.08)] bg-surface-2 text-zinc-400 hover:text-zinc-200'}`}>
-                {m.display_name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {displayPromptMappings.length === 0 && !selectedWorkflowId && <div className="px-3 py-4">{renderUploadZone()}</div>}
 
-      {/* Active Prompt Textarea (Mobile) */}
-      {displayPromptMappings.length > 0 && activePromptTab && activePromptTabMapping && (
+      {/* Active Prompt Field Dropdown & Mounted Editors (Mobile) */}
+      {promptFieldOptions.length > 0 && activePromptTabMapping && (
         <div className="px-3 py-2.5 space-y-2 border-b border-[rgba(255,255,255,0.06)] bg-surface-2/10">
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              data-tap-target-exempt
-              onClick={() => setRoleCollapsed(activePromptTabMapping.role!, !isCollapsed)}
-              className="relative h-7 touch-manipulation before:absolute before:content-[''] before:inset-x-0 before:-inset-y-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition-colors rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-green/60"
+          <div className="flex items-center justify-between gap-2">
+            <select
+              id="mobile-prompt-field-select"
+              data-testid="mobile-prompt-field-select"
+              aria-label="プロンプト欄を選択"
+              value={String(activePromptTabMapping.id)}
+              onChange={(e) => handleSelectPromptField(Number(e.target.value))}
+              className="min-h-[44px] min-w-0 max-w-[200px] touch-manipulation truncate rounded-lg bg-surface-2 border border-[rgba(255,255,255,0.08)] px-2.5 py-1.5 text-xs font-semibold text-zinc-200 focus:outline-none focus:border-accent-green/50"
             >
-              {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-              <span>{activePromptTabMapping.display_name} Input</span>
-            </button>
-            {!isCollapsed && (
-              <div className="relative flex items-center gap-3">
-                <PromptSectionClipboardMenu
-                  role={activePromptTabMapping.role!}
-                  currentValue={paramValues[activePromptTabMapping.role!] ?? ''}
-                  onChangeValue={(val) => setParamValues({ ...paramValues, [activePromptTabMapping.role!]: val })}
-                  onOpenSaveAsTagSet={() => setSaveAsTagSetRole(activePromptTabMapping.role!)}
-                />
-                {promptTranslation && (
-                  <button
-                    type="button"
-                    data-tap-target-exempt
-                    onClick={() => promptTranslation.openTranslation(activePromptTabMapping.role!, paramValues[activePromptTabMapping.role!] || '')}
-                    className={`relative h-7 min-w-[38px] px-2 touch-manipulation before:absolute before:content-[''] before:-inset-y-[9px] before:-inset-x-1 flex items-center justify-center gap-1 text-[10px] border rounded transition-all ${
-                      promptTranslation.isOpen && promptTranslation.activeRole === activePromptTabMapping.role
-                        ? 'border-[#7C6FDD] bg-[#7C6FDD]/15 text-[#7C6FDD]'
-                        : 'bg-surface-2 border-[rgba(255,255,255,0.06)] text-zinc-400 hover:text-[#7C6FDD] hover:border-[#7C6FDD]/40'
-                    }`}
-                  >
-                    <span>翻訳</span>
-                  </button>
-                )}
-                <button type="button" id={`add-asset-btn-mobile-${activePromptTabMapping.role!}`}
-                  data-tap-target-exempt
-                  onClick={() => setOpenAddAssetRole(openAddAssetRole === activePromptTabMapping.role ? null : activePromptTabMapping.role!)}
-                  className="relative h-7 px-2 touch-manipulation before:absolute before:content-[''] before:-inset-y-[9px] before:inset-x-0 flex items-center gap-1 text-[10px] bg-surface-2 border border-[rgba(255,255,255,0.06)] rounded text-zinc-400 hover:text-accent-green hover:border-accent-green/30 transition-all">
-                  <Plus size={10} />Add Asset
-                </button>
-                {openAddAssetRole === activePromptTabMapping.role && (
-                  <AddAssetModal
-                    role={activePromptTabMapping.role!}
-                    loras={loras}
-                    tagSets={tagSets}
-                    onClose={() => setOpenAddAssetRole(null)}
-                    addAppliedAsset={addAppliedAsset}
-                    setRoleCollapsed={setRoleCollapsed}
-                    activeBaseModelId={workflow?.target_base_model_id}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-          {!isCollapsed && (
-            <>
-              <TagChipEditor
-                key={`${activeSetId}-${activePromptTabMapping.role!}`}
-                id={`prompt-mobile-${activePromptTabMapping.role!}`}
-                value={paramValues[activePromptTabMapping.role!] ?? ''}
-                chips={promptChips?.[activePromptTabMapping.role!]}
-                onChipsChange={(chips) => handleChipsChange(activePromptTabMapping.role!, chips)}
-                onChange={(val) => setParamValues({ ...paramValues, [activePromptTabMapping.role!]: val })}
-                placeholder={`Enter ${activePromptTabMapping.display_name}…`}
-                variant={isNegative ? 'negative' : 'positive'}
-                defaultTextMode={roleTextModes?.[activePromptTabMapping.role!] ?? false}
-                isAnimaMode={isAnimaMode}
-                onTextModeToggle={(isText) => {
-                  setRoleCollapsed(activePromptTabMapping.role!, false)
-                  setRoleTextMode?.(activePromptTabMapping.role!, isText)
-                }}
-              />
-              <AppliedAssetChips
+              {promptFieldOptions.map((opt) => (
+                <option key={opt.mapping.id} value={String(opt.mapping.id)}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <div className="relative flex items-center gap-3">
+              <PromptSectionClipboardMenu
                 role={activePromptTabMapping.role!}
-                appliedAssets={appliedAssets}
-                toggleAppliedAsset={toggleAppliedAsset}
-                removeAppliedAsset={removeAppliedAsset}
+                currentValue={paramValues[activePromptTabMapping.role!] ?? ''}
+                onChangeValue={(val) => setParamValues({ ...paramValues, [activePromptTabMapping.role!]: val })}
+                onOpenSaveAsTagSet={() => setSaveAsTagSetRole(activePromptTabMapping.role!)}
               />
-            </>
-          )}
+              <button
+                type="button"
+                data-testid="mobile-translation-toggle-btn"
+                data-tap-target-exempt
+                aria-expanded={isTranslationSheetOpen}
+                onClick={handleToggleTranslationSheet}
+                className={`relative h-7 min-w-[38px] px-2 touch-manipulation before:absolute before:content-[''] before:-inset-y-[9px] before:-inset-x-1 flex items-center justify-center gap-1 text-[10px] border rounded transition-all ${
+                  isTranslationSheetOpen
+                    ? 'border-[#7C6FDD] bg-[#7C6FDD]/15 text-[#7C6FDD]'
+                    : 'bg-surface-2 border-[rgba(255,255,255,0.06)] text-zinc-400 hover:text-[#7C6FDD] hover:border-[#7C6FDD]/40'
+                }`}
+              >
+                <span>翻訳</span>
+              </button>
+              <button
+                type="button"
+                id={`add-asset-btn-mobile-${activePromptTabMapping.role!}`}
+                data-tap-target-exempt
+                onClick={() => setOpenAddAssetRole(openAddAssetRole === activePromptTabMapping.role ? null : activePromptTabMapping.role!)}
+                className="relative h-7 px-2 touch-manipulation before:absolute before:content-[''] before:-inset-y-[9px] before:inset-x-0 flex items-center gap-1 text-[10px] bg-surface-2 border border-[rgba(255,255,255,0.06)] rounded text-zinc-400 hover:text-accent-green hover:border-accent-green/30 transition-all"
+              >
+                <Plus size={10} />Add Asset
+              </button>
+              {openAddAssetRole === activePromptTabMapping.role && (
+                <AddAssetModal
+                  role={activePromptTabMapping.role!}
+                  loras={loras}
+                  tagSets={tagSets}
+                  onClose={() => setOpenAddAssetRole(null)}
+                  addAppliedAsset={addAppliedAsset}
+                  setRoleCollapsed={setRoleCollapsed}
+                  activeBaseModelId={workflow?.target_base_model_id}
+                />
+              )}
+            </div>
+          </div>
+          {promptFieldOptions.map((opt) => {
+            const m = opt.mapping
+            const isActive = m.id === activePromptTabMapping.id
+            return (
+              <div
+                key={m.id}
+                hidden={!isActive}
+                style={{ display: isActive ? undefined : 'none' }}
+                className="space-y-2"
+              >
+                <TagChipEditor
+                  key={`${activeSetId}-${m.id}`}
+                  id={opt.domId}
+                  value={paramValues[m.role!] ?? ''}
+                  chips={promptChips?.[m.role!]}
+                  onChipsChange={(chips) => handleChipsChange(m.role!, chips)}
+                  onChange={(val) => setParamValues({ ...paramValues, [m.role!]: val })}
+                  onCommit={(effectiveText) => {
+                    if (isActive && isTranslationSheetOpenRef.current) {
+                      void fieldTranslation.translate(effectiveText)
+                    }
+                  }}
+                  placeholder={`Enter ${m.display_name || m.role}…`}
+                  variant={opt.isNegative ? 'negative' : 'positive'}
+                  defaultTextMode={roleTextModes?.[m.role!] ?? false}
+                  isAnimaMode={isAnimaMode}
+                  onTextModeToggle={(isText) => {
+                    setRoleCollapsed(m.role!, false)
+                    setRoleTextMode?.(m.role!, isText)
+                  }}
+                />
+                <AppliedAssetChips
+                  role={m.role!}
+                  appliedAssets={appliedAssets}
+                  toggleAppliedAsset={toggleAppliedAsset}
+                  removeAppliedAsset={removeAppliedAsset}
+                />
+              </div>
+            )
+          })}
         </div>
       )}
 
@@ -975,6 +1120,21 @@ export const MobileLayout = ({
         setSaveAsTagSetRole={setSaveAsTagSetRole}
         errorToast={errorToast}
         setErrorToast={setErrorToast}
+      />
+
+      <MobileTranslationSheet
+        isOpen={isTranslationSheetOpen}
+        fieldLabel={activeFieldOption?.label ?? 'プロンプト'}
+        status={fieldTranslation.status}
+        translatedText={fieldTranslation.translatedText}
+        errorMessage={fieldTranslation.errorMessage}
+        isLoading={fieldTranslation.isLoading}
+        height={translationSheetHeight}
+        onHeightChange={setTranslationSheetHeight}
+        onRetry={() => {
+          void fieldTranslation.retry()
+        }}
+        onClose={() => setIsTranslationSheetOpen(false)}
       />
 
       <MobileImageSheet

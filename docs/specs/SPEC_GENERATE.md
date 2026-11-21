@@ -1,10 +1,10 @@
 # Prompt Surgeon — Generate ページ仕様書 (SPEC_GENERATE)
 
-**バージョン**: 2.10
+**バージョン**: 2.11
 **最終更新**: 2026-11-21
 **実装ファイル**: `frontend/src/pages/GeneratePage.tsx`（モジュール分割完了済み）
 
-> 関連仕様書: [SPEC_SUMMARY.md](./SPEC_SUMMARY.md) / [SPEC_COMMON.md](./SPEC_COMMON.md) / [REQ-332設計](../design/REQ-332.md) / [REQ-332検証計画](../design/REQ-332-test-plan.md) / [REQ-334設計](../design/REQ-334.md) / [REQ-334検証計画](../design/REQ-334-test-plan.md) / [REQ-334-T10正本同期](../backlog/task/archive/REQ-334-T10.md) / [REQ-347設計](../design/REQ-347.md) / [REQ-347-T10正本同期](../backlog/task/active/REQ-347-T10.md) / [REQ-344設計](../design/REQ-344.md) / [REQ-344検証計画](../design/REQ-344-test-plan.md) / [REQ-344最小差分検証記録](../design/REQ-344-minimal-verification.md) / [REQ-354稼働検証記録](../design/REQ-354-verification.md) / [REQ-346設計](../design/REQ-346.md) / [REQ-383設計](../design/REQ-383.md) / [REQ-383検証計画](../design/REQ-383-test-plan.md) / [REQ-427設計](../design/REQ-427.md) / [REQ-435設計](../design/REQ-435.md)
+> 関連仕様書: [SPEC_SUMMARY.md](./SPEC_SUMMARY.md) / [SPEC_COMMON.md](./SPEC_COMMON.md) / [REQ-332設計](../design/REQ-332.md) / [REQ-332検証計画](../design/REQ-332-test-plan.md) / [REQ-334設計](../design/REQ-334.md) / [REQ-334検証計画](../design/REQ-334-test-plan.md) / [REQ-334-T10正本同期](../backlog/task/archive/REQ-334-T10.md) / [REQ-347設計](../design/REQ-347.md) / [REQ-347-T10正本同期](../backlog/task/active/REQ-347-T10.md) / [REQ-344設計](../design/REQ-344.md) / [REQ-344検証計画](../design/REQ-344-test-plan.md) / [REQ-344最小差分検証記録](../design/REQ-344-minimal-verification.md) / [REQ-354稼働検証記録](../design/REQ-354-verification.md) / [REQ-346設計](../design/REQ-346.md) / [REQ-383設計](../design/REQ-383.md) / [REQ-383検証計画](../design/REQ-383-test-plan.md) / [REQ-427設計](../design/REQ-427.md) / [REQ-434設計](../design/REQ-434.md) / [REQ-435設計](../design/REQ-435.md)
 
 ---
 
@@ -76,16 +76,19 @@ ComfyUI ワークフローを選択し、プロンプト・パラメータを編
    - 監査タイプの選択（`interference` / `vocabulary` / `physical`）
    - Intent 入力（やりたいこと・変更したいこと）
    - 実行結果: 干渉タグ（無効化イベント発行）、語彙サジェスト（追加イベント発行）
-2. **プロンプト翻訳 (`PromptTranslationModal.tsx`)**:
-   - 日本語入力テキストから英語プロンプト・タグへの自動翻訳（Google Cloud / DeepL / LLM 選択可能）。
-   - 翻訳エラー時は元の日本語テキストを入力欄に挿入する安全フォールバック。
+2. **プロンプト欄全体の自動和訳 (`useFieldTranslation.ts` / `PromptTranslationPanel.tsx` / `MobileTranslationSheet.tsx`, REQ-434)**:
+   - チップ単位和訳カードおよび旧翻訳モーダルを廃止し、各プロンプト欄の有効チップ列（`enabled: true`）から生成した英語プロンプト全文を日本語へ自動翻訳（英語→日本語）する。
+   - 翻訳リクエストはプロンプト確定通知（`onCommit`：チップモードでの展開編集確定・強度変更・追加・削除・有効無効トグル・D&D 並び替え・Undo/Redo、およびテキストモード／Anima テキストモードでの (1) 区切り文字（`,` / `.`）入力時、(2) フォーカス離脱（`blur`）時、(3) `600ms` 入力停止デバウンス確定時（`textCommitDebounceMs` 既定 `600`））を契機に発火し、展開編集中の 1 文字入力ごとには発火しない。
+   - **Desktop (`PromptTranslationPanel.tsx`)**: 編集対象のプロンプト欄へフォーカスが移った際または確定通知（`onCommit`）時にフローティング和訳パネルを自動表示して和訳を自動更新し、フォーカスが当該プロンプト欄および和訳パネルの双方の外へ移った時点で自動的に閉じる（手動で閉じた場合は同一欄の編集中は再オープンを抑止し、別欄へフォーカスが移った時点で再開する）。パネルの配置はアクティブな入力行およびその場展開中チップの `<textarea>` を決して覆い隠さない非重複配置とし、プロンプト欄の右隣配置を第一候補とし、右側余白が不足する場合はフォーカス要素・展開チップ矩形を避けて下方または上方へ自動退避する。
+   - **Mobile (`MobileTranslationSheet.tsx`)**: 見出し行の和訳トグルボタンから開閉する非モーダル（`role="region"`、背面のプロンプト編集操作を遮断しない）・高さドラッグリサイズ可能な下部ボトムシートとして和訳を表示し、開閉状態・シート高さを保持したままプロンプト確定に追従して自動更新する。
+   - 取得中（直前和訳の維持）、失敗、空応答、タイムアウトの状態表示および古い非同期応答の破棄（レースコンディション防止）は `useFieldTranslation.ts` で一元管理する。
 3. **シーン自動生成 (`SceneGeneratorModal.tsx`)**:
    - 日本語のシチュエーション文章から、各ロール（背景・構図・ポーズ・表情等）への最適なプロンプトタグを自動分解・一括生成。
 
 ### 2-3. プロンプト入力パネル
 
-ワークフローの既存 `mappings` のうち `input_type === "textarea"` のフィールドだけを動的生成する。各フィールドは [TagChipEditor](./SPEC_COMMON.md#3-tagchipeditor-コンポーネント) で表示する。Desktopでは所属stageごとに連続したgroupへ配置し、各groupのsticky見出しをスクロール境界で切り替える。未マッピングのstage/roleの入力欄は追加しない。Mobileでは従来のPrompt tabsで複数プロンプト欄を切り替える。
-- DesktopのPrompt項目名は、非空の `WorkflowMapping.display_name` を加工せず表示する。未設定時は `param_name`、`role`、`プロンプト` の順にfallbackする。項目名は16px/24px/600の独立したh4行とし、copy/history/translation/assetsおよびmode controlは次のwrap可能なtoolbar行へ置く。独立したmode captionは省略し、Mobile/Studioの既定captionと機能は維持する。
+ワークフローの既存 `mappings` のうち `input_type === "textarea"` のフィールドだけを動的生成する。各フィールドは [TagChipEditor](./SPEC_COMMON.md#3-tagchipeditor-コンポーネント) で表示する。Desktopでは所属stageごとに連続したgroupへ配置し、各groupのsticky見出しをスクロール境界で切り替える。未マッピングのstage/roleの入力欄は追加しない。Mobileでは従来の「プロンプトタブ行＋開閉ボタン」を廃止し、見出しドロップダウン（ステージ名＋項目名を区別表示し、切替時も各欄の `promptChips` 状態および Undo/Redo 履歴を保持、REQ-434）で複数プロンプト欄を切り替える。
+- DesktopのPrompt項目名は、非空の `WorkflowMapping.display_name` を加工せず表示する。未設定時は `param_name`、`role`、`プロンプト` の順にfallbackする。項目名は16px/24px/600の独立したh4行とし、copy/history/assetsおよびmode controlは次のwrap可能なtoolbar行へ置く。独立したmode captionは省略し、Mobile/Studioの既定captionと機能は維持する。また、Desktopではフォーカス中のプロンプト欄に対してフローティング和訳パネル（`PromptTranslationPanel.tsx`）を自動表示し、欄全体の確定プロンプトに対する日本語和訳をリアルタイムに参照できる（§2-2 参照、REQ-434）。
 - Desktopのclipboard menuはstart配置、全幅anchor、最大幅100%で入力root内に収める。他の呼び出し元はdefault end配置を維持する。collapse controlのsr-only descriptionにはstageKeyと元roleを含め、可視設定名を追加しない。
 - 各プロンプトフィールドに「+ LoRA / TagSet を追加」ボタンを配置。
 - 「テキスト入力モード切替」エスケープハッチを完備。
@@ -272,7 +275,7 @@ workflowのMapping設定で無効にしたstage slotは、生成要求に使うw
   - 供給に失敗した場合（ストアに原本がない、`/upload/image` の失敗、不正な応答）は、job を `failed`（理由は日本語、outcome `failed`）にし、`/prompt` を送らない。自動再試行はしない。上流投入前にサービスが停止した場合も `failed`（理由「上流投入前にサービスが停止しました」）とする。
   - トークンを含まない graph は供給処理を通らず、従来どおり投入される。
 - キーボードナビ: `←` / `→` キーでサムネイル切替（リールフォーカス時は `ArrowLeft` / `ArrowRight` による横スクロール移動）。
-- Generateページの`Ctrl+Enter`はダイアログが開いていないときだけ生成を1回実行する。翻訳ダイアログは同じキーを親へ伝播させず、二重実行しない。`S` / `Space`は実際のプレビューにフォーカスがある場合だけsave/open操作に使い、入力欄の編集キー・IME変換・repeat・dialog内・`defaultPrevented`イベントは予約操作として横取りしない。
+- Generateページの`Ctrl+Enter`はモーダルダイアログが開いていないときだけ生成を1回実行する（プロンプト欄全体の和訳パネルおよびモバイル和訳ボトムシートは非モーダル `role="region"` であるため、`Ctrl+Enter` による生成実行を妨げない）。`S` / `Space`は実際のプレビューにフォーカスがある場合だけsave/open操作に使い、入力欄の編集キー・IME変換・repeat・dialog内・`defaultPrevented`イベントは予約操作として横取りしない。
 
 #### Generate通信・Manager復旧境界
 
@@ -404,14 +407,14 @@ ComfyUI と連携した画像生成実行時のハードウェアリソース（
 
 ### 3-8. 入力およびコントロール規約
 
-プロンプトタブはshrink-0 whitespace-nowrapによる横スクロールに対応し、360px画面でもタブ折り返しによる重なりを防止する。
+モバイルのプロンプト欄切替は旧来の横スクロールプロンプトタブ行および開閉ボタンを廃止し、見出し行のドロップダウン（所属ステージ名＋項目名を区別表示、切替時も各欄の `promptChips` および Undo/Redo 履歴を保持、REQ-434）によって省スペースかつ360px幅でも折り返し・重なりなしに選択できる。また、モバイルの欄全体和訳は非モーダル・高さドラッグリサイズ可能な下部和訳ボトムシート（`MobileTranslationSheet.tsx`）として提供し、シートを開いたまま背面のプロンプトチップ編集・スクロールを継続できる（REQ-434）。
 チェックボックス、ラジオ、レンジスライダー、各種ボタン等の非テキスト入力操作時にもGenerate Batchアクションバーを維持して操作可能とし、下部スクロールコンテナにはpb-[calc(54px+env(safe-area-inset-bottom)+72px)]のパディングを確保してアクションドックとの重なりを防止する。
 プリセットマネージャーはmax-h-[75dvh]のボトムシートとして動作し、Safari下部アドレスバーによる被りを抑止するとともに、全選択/解除・保存・Scene Generator等のアクションバーを最下部にピン留め固定する。
 パラメータパネル（ParamPanel.tsx）はラベル幅とセレクト/ステッパーを1行に収めるスマートレイアウトを採用し、アセット追加モーダル（AddAssetModal.tsx）はパディングを14px（p-3.5）に引き締めてモバイル表示を最適化する。
 リソースホバーモニター（ResourceHoverMonitor.tsx）は、640px以上で資源チップへのホバー時に幅250pxのリソース詳細カード（hover型、`HeaderDropdown` の `hoverBridge` 付き）を、640px未満でVRAMピル（幅96px）のタップ時に幅240pxのリソース詳細オーバーレイ（click型）を表示する。いずれのパネルも `HeaderDropdown`（§4-4-1）でbodyへportalし、fixedでヘッダー下端＋6pxに配置する。重なり順は `--z-header-menu`（60）により、ボトムナビ（50）より前面・共通Modal（100）より背面とし、ヘッダータイトルの隠蔽やモーダルとの衝突を防止する。ActionBarは高さ54pxの共通bottom navigationとsafe-area上部に常時配置する。操作対象は44px以上とする。デスクトップのホバーカードは内容を `role=group`（`aria-label="リソース詳細"`）で包み、ツールチップ用の role は付与しない。両パネルの末尾には「ComfyUI メモリ解放」ボタン群（`data-testid="resource-free-memory"`）を置く（REQ-412）。このメモリ解放操作の有効条件・理由文言・送信経路は [SPEC_SETTINGS.md のsystemタブ（§3）](SPEC_SETTINGS.md#3-レイアウトと状態5タブ) のComfyUI行（「ComfyUIのメモリ解放」）と共通である。
 
 - **モバイル Hit-Slop 密度整理と Desktop コンパクト寸法 (REQ-435)**:
-  - `index.css`（`@media (max-width: 767px)`）のグローバル 44px 規則は他画面のタップ領域保護のため維持しつつ、Mobile Generate の密度整理対象（セクションタブ 3 ボタン、プリセットタブ外枠／選択／チェック／統合メニューボタン、プロファイル行 `#undo-btn-mobile` / `#redo-btn-mobile` / `#manage-presets-btn-mobile` / `#add-set-btn-mobile`、プロンプトタブ、プロンプトツールバー開閉・`PromptSectionClipboardMenu`・翻訳・`#add-asset-btn-mobile-*`）には `data-tap-target-exempt` を付与し、視覚外形の高さを 28px（`h-7`）または 32px（`h-8`）へスリム化する。
+  - `index.css`（`@media (max-width: 767px)`）のグローバル 44px 規則は他画面のタップ領域保護のため維持しつつ、Mobile Generate の密度整理対象（セクションタブ 3 ボタン、プリセットタブ外枠／選択／チェック／統合メニューボタン、プロファイル行 `#undo-btn-mobile` / `#redo-btn-mobile` / `#manage-presets-btn-mobile` / `#add-set-btn-mobile`、プロンプト見出しドロップダウンおよびプロンプトツールバーの `PromptSectionClipboardMenu`・和訳トグル・`#add-asset-btn-mobile-*`）には `data-tap-target-exempt` を付与し、視覚外形の高さを 28px（`h-7`）または 32px（`h-8`）へスリム化する。
   - 各要素は `relative touch-manipulation before:absolute before:content-['']` による透明 Hit-Slop 疑似要素（`border` 付き要素は padding-box 基準で上下左右 2px を補正）で **有効タップ領域 44×44px 以上** を維持する。幅広ボタン／タブは横拡張 `0`（`before:inset-x-0`）、アイコン専用ボタン同士は親コンテナの `gap >= 2 × 横拡張量` として隣接タップ領域の非重複を保証し、横スクロール列の `py-2` / `py-1.5` 確保と角丸ラッパーからの `overflow-hidden` 除去で Hit-Slop の切り詰めを防ぐ。対象ボタンはすべて `:focus-visible` による可視フォーカスリングを維持する。
   - Desktop（幅 768px 以上、`md:`）に残っていたモバイル向けの 44px 最小寸法・余白は除去し、44px 未満のコンパクト寸法とする（`PresetTabItem` 外枠 28px・内部 24px / `md:before:hidden`、`#desktop-preset-tabs-bar` 約 40px、右側アクションボタン `#queue-open-btn` / `#generate-btn` / `#save-snapshot-btn` 36px）。なお、共通 `TagChipEditor` / `TagChip` のチップ寸法・余白は REQ-435 の変更対象外とする。
 
@@ -421,7 +424,7 @@ ComfyUI と連携した画像生成実行時のハードウェアリソース（
 |---|---|
 | 生成実行 & 進捗表示（WebSocket）| ✅ |
 | バッチ生成サムネイル履歴 | ✅ |
-| プロンプト編集（タブ切替 + 共用 textarea）| ✅ |
+| プロンプト編集（見出しドロップダウン切替 + TagChipEditor / 和訳ボトムシート）| ✅ |
 | パラメータ確認・編集（CFG・Steps・Batch）| ✅ |
 | シード切り替え（Random / Fixed）| ✅ |
 | プリセット適用・切替 | ✅ |
@@ -629,7 +632,8 @@ pages/GeneratePage/
     ParamPanel.tsx              — パラメータ入力フォーム群
     AddAssetModal.tsx           — LoRA/TagSet 追加モーダル
     AppliedAssetChips.tsx       — 適用アセットチップ一覧
-    PromptTranslationModal.tsx  — プロンプト日英翻訳
+    PromptTranslationPanel.tsx  — Desktop プロンプト欄全体フローティング和訳パネル（REQ-434）
+    MobileTranslationSheet.tsx  — Mobile 非モーダル・リサイズ可能和訳ボトムシート（REQ-434）
     SettingsPopover.tsx         — ComfyUI 接続設定
   sections/
     GenerateModalsOverlay.tsx    — 共通モーダル群・トースト通知の集約オーバーレイ（REQ-282）
@@ -641,7 +645,7 @@ pages/GeneratePage/
     usePresetState.ts           — プリセット CRUD・一括操作
     useWorkflowManagement.ts    — ワークフロー選択・複製・管理
     useWorkflowParams.ts        — パラメータ初期化・キャッシュ
-    usePromptTranslation.ts     — 翻訳 API 連携
+    useFieldTranslation.ts      — プロンプト欄全体の確定時自動和訳（英語→日本語）連携（REQ-434）
     useSceneGenerator.ts        — シーン生成 API 連携
     useSnapshotActions.ts       — スナップショット保存
     useImageNavigation.ts       — キーボード・画像切替
@@ -652,7 +656,7 @@ pages/GeneratePage/
 
 Generate 配下のモーダル・パネルは `components/common/LazyBoundary.tsx` の `LazyModalHost` で読み込む。chunk は各ホストが初めて必要になった時点で取得する。
 
-- **常時 mount 型（`mode="latch"`）**: 初回に開くまで取得せず、初回オープン後は閉じても mount を維持する（内部 state の寿命は従来どおり）。対象は `AddSnapshotToAlbumModal`・`HistoryModalPreview`・`JobManagementModal`・`ProfileBulkEditModal`・`PresetConflictModal`・`PromptTranslationModal`。
+- **常時 mount 型（`mode="latch"`）**: 初回に開くまで取得せず、初回オープン後は閉じても mount を維持する（内部 state の寿命は従来どおり）。対象は `AddSnapshotToAlbumModal`・`HistoryModalPreview`・`JobManagementModal`・`ProfileBulkEditModal`・`PresetConflictModal`。
 - **条件 render 型（`mode="while-open"`）**: 開いている間だけ取得・mount し、閉じると unmount する。対象は `RescanModal`・`UploadWorkflowModal`・`WorkflowManageModal`・`PresetManagerPanel`（親の表示条件の内側）・`SceneGeneratorModal`・`BypassSettingsModal`・`ParamSyncModal`・`SaveAsTagSetModal`。
 - **読込中**: 開いている間だけ、モーダル名を付けた局所の読込表示（`role="status"`）を出す。閉じている間は何も出さない。
 - **取得失敗**: chunk 取得失敗だけを局所で処理し、`role="alert"` の局所エラー（「{モーダル名}を読み込めませんでした。ページを再読み込みすると回復する場合があります。」と「閉じる」「ページを再読み込み」）を表示する。ページ全体・入力済みプロンプトは失われない。chunk 取得失敗以外の描画例外は局所で握らず、外側へ再 throw する。

@@ -15,12 +15,41 @@ vi.mock('react-router-dom', () => ({
 }))
 
 // Mock API client
+const { translatePromptMock } = vi.hoisted(() => ({
+  translatePromptMock: vi.fn().mockResolvedValue({
+    translated_prompt: 'マスターピース、美しい少女',
+    source_lang: 'en',
+    target_lang: 'ja',
+  }),
+}))
+
 vi.mock('../../../api/client', () => ({
   api: {
     workflows: { get: vi.fn().mockResolvedValue({}), update: vi.fn().mockResolvedValue({}) },
     bypassProfiles: { list: vi.fn().mockResolvedValue([]) },
   },
+  translateApi: {
+    translatePrompt: translatePromptMock,
+  },
 }))
+
+vi.mock('../../../../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../api/client')>()
+  return {
+    ...actual,
+    translateApi: {
+      translatePrompt: translatePromptMock,
+    },
+    mappingMastersApi: {
+      ...actual.mappingMastersApi,
+      list: vi.fn().mockResolvedValue([]),
+    },
+    bypassProfilesApi: {
+      ...actual.bypassProfilesApi,
+      list: vi.fn().mockResolvedValue([]),
+    },
+  }
+})
 
 vi.mock('../../../api/domains/workflows', () => ({
   bypassProfilesApi: {
@@ -671,6 +700,134 @@ describe('DesktopLayout - REQ-339 Resource Monitor Relocation', () => {
       expect(paramRoughToggle).toHaveAttribute('aria-expanded', 'true')
       expect((container.querySelector('#prompt-Rough_Positive_Prompt textarea') as HTMLTextAreaElement).value).toBe('rough preserved text')
       expect((container.querySelector('#desktop-controls-scroll section[data-stage-key="rough"] input') as HTMLInputElement).value).toBe('14')
+    })
+  })
+
+  describe('REQ-434: Desktop Translation Panel & Legacy Translation Removal', () => {
+    beforeEach(() => {
+      translatePromptMock.mockClear()
+      translatePromptMock.mockResolvedValue({
+        translated_prompt: 'マスターピース、美しい少女',
+        source_lang: 'en',
+        target_lang: 'ja',
+      })
+      useGenerationStore.setState({ promptChips: {}, roleTextModes: {} } as any)
+    })
+
+    const createDesktopPromptState = () => {
+      const state = createMockState()
+      delete (state as any).promptTranslation
+      state.textMappings = [
+        { id: 1, master_id: 1, node_id: '1', role: 'Main_Positive_Prompt', display_name: 'Positive Prompt', input_type: 'textarea' },
+        { id: 2, master_id: 2, node_id: '2', role: 'Main_Negative_Prompt', display_name: 'Negative Prompt', input_type: 'textarea' },
+      ] as any
+      state.paramValues = {
+        Main_Positive_Prompt: 'masterpiece, beautiful girl',
+        Main_Negative_Prompt: 'lowres, bad anatomy',
+      }
+      return state
+    }
+
+    it('[REQ-434/AC-4][REQ-434/AC-5] removes legacy 翻訳 button from Desktop prompt toolbars and PromptTemplateSplitEditor', () => {
+      const state = createDesktopPromptState()
+      state.workflow = {
+        ...state.workflow,
+        prompt_template_config: {
+          template_id: 1,
+          output_groups: [
+            {
+              id: 'grp-pos',
+              name: 'Pos',
+              target_role: 'Main_Positive_Prompt',
+              block_ids: ['blk-1'],
+              repeat_filter: { mode: 'all' as const },
+            },
+          ],
+          template_snapshot: {
+            sections: [
+              {
+                id: 'sec-1',
+                name: 'Sec',
+                is_repeatable: false,
+                blocks: [{ id: 'blk-1', label: 'Block 1', default_value: '1girl' }],
+              },
+            ],
+          },
+        },
+      } as any
+
+      renderWithQueryClient(<DesktopLayout state={state as any} />)
+
+      expect(screen.queryByRole('button', { name: '翻訳' })).toBeNull()
+    })
+
+    it('[REQ-434/AC-6][REQ-434/AC-7][REQ-434/AC-8] opens PromptTranslationPanel on editor focus, updates on tag commit, keeps panel open when focus moves into panel, and closes when focus leaves both', async () => {
+      const state = createDesktopPromptState()
+      renderWithQueryClient(<DesktopLayout state={state as any} />)
+
+      expect(screen.queryByTestId('desktop-translation-panel')).toBeNull()
+
+      const posEditor = document.getElementById('prompt-Main_Positive_Prompt')!
+      const tagInput = posEditor.querySelector('input') as HTMLInputElement
+      expect(tagInput).not.toBeNull()
+
+      // Focus editor -> panel opens and translates initial effective text
+      fireEvent.focus(tagInput)
+
+      const panel = await screen.findByTestId('desktop-translation-panel')
+      expect(panel).toBeInTheDocument()
+      expect(panel).toHaveTextContent('Positive Prompt')
+      expect(translatePromptMock).toHaveBeenCalledWith({
+        prompt: 'masterpiece, beautiful girl',
+        source_lang: 'en',
+        target_lang: 'ja',
+        repack: false,
+      })
+      expect(await screen.findByText('マスターピース、美しい少女')).toBeInTheDocument()
+
+      // Commit new tag -> triggers automatic re-translation
+      translatePromptMock.mockResolvedValueOnce({
+        translated_prompt: 'マスターピース、美しい少女、笑顔',
+        source_lang: 'en',
+        target_lang: 'ja',
+      })
+      fireEvent.change(tagInput, { target: { value: 'smile' } })
+      fireEvent.keyDown(tagInput, { key: 'Enter' })
+
+      expect(translatePromptMock).toHaveBeenLastCalledWith({
+        prompt: 'masterpiece, beautiful girl, smile',
+        source_lang: 'en',
+        target_lang: 'ja',
+        repack: false,
+      })
+      expect(await screen.findByText('マスターピース、美しい少女、笑顔')).toBeInTheDocument()
+
+      // Focus moving into panel (e.g., copy button) must NOT close the panel
+      const copyBtn = panel.querySelector('button') as HTMLButtonElement
+      copyBtn.focus()
+      fireEvent.blur(tagInput, { relatedTarget: copyBtn })
+      expect(screen.getByTestId('desktop-translation-panel')).toBeInTheDocument()
+
+      // Focus leaving panel to outside element closes the panel
+      const outsideBtn = document.getElementById('generate-btn') as HTMLButtonElement
+      outsideBtn.focus()
+      fireEvent.blur(copyBtn, { relatedTarget: outsideBtn })
+      expect(screen.queryByTestId('desktop-translation-panel')).toBeNull()
+    })
+
+    it('[REQ-434/AC-20] preserves section clipboard, Add Asset, and text mode toggle in DesktopLayout', () => {
+      const state = createDesktopPromptState()
+      renderWithQueryClient(<DesktopLayout state={state as any} />)
+
+      expect(screen.getByRole('button', { name: 'プロンプトをコピー (Main_Positive_Prompt)' })).toBeInTheDocument()
+      const addAssetBtn = document.getElementById('add-asset-btn-Main_Positive_Prompt')!
+      fireEvent.click(addAssetBtn)
+      expect(state.setOpenAddAssetRole).toHaveBeenCalledWith('Main_Positive_Prompt')
+
+      const posEditor = document.getElementById('prompt-Main_Positive_Prompt')!
+      const modeToggle = posEditor.querySelector('button')!
+      expect(posEditor).toHaveTextContent('テキスト入力モード切替')
+      expect(modeToggle).toBeInTheDocument()
     })
   })
 })

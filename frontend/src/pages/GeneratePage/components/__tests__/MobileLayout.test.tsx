@@ -1,8 +1,19 @@
 import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MobileLayout } from '../MobileLayout'
+
+const render = (ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) => {
+  if (options?.wrapper) {
+    return rtlRender(ui, options)
+  }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return rtlRender(ui, {
+    ...options,
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  })
+}
 import { useGenerationStore } from '../../../../store/useGenerationStore'
 import { createTrialAvailabilityController } from '../../../../services/trialImageAvailability'
 
@@ -13,6 +24,37 @@ vi.mock('react-router-dom', () => ({
   useLocation: () => ({ pathname: '/' }),
 }))
 
+const { translatePromptMock } = vi.hoisted(() => ({
+  translatePromptMock: vi.fn().mockResolvedValue({
+    translated_prompt: '1人の少女、傑作、高品質',
+    source_lang: 'en',
+    target_lang: 'ja',
+  }),
+}))
+
+vi.mock('../../../../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../api/client')>()
+  return {
+    ...actual,
+    translateApi: {
+      translatePrompt: translatePromptMock,
+    },
+    mappingMastersApi: {
+      ...actual.mappingMastersApi,
+      list: vi.fn().mockResolvedValue([]),
+    },
+  }
+})
+
+vi.mock('../../../../api/domains/stageMasters', () => ({
+  stageMastersApi: {
+    list: vi.fn().mockResolvedValue([
+      { id: 1, key: 'main', name: 'Main', suffix: '', search_keywords: [], previous_suffixes: [], is_builtin: true, is_active: true, sort_order: 0 },
+      { id: 2, key: 'rough', name: 'Rough', suffix: '_rough', search_keywords: [], previous_suffixes: [], is_builtin: true, is_active: true, sort_order: 1 },
+    ]),
+  },
+}))
+
 // Mock lucide-react icons if necessary (lucide-react works normally in tests)
 
 describe('MobileLayout - TagChipEditor Integration', () => {
@@ -21,6 +63,11 @@ describe('MobileLayout - TagChipEditor Integration', () => {
     const controller = createTrialAvailabilityController(async () => ({ availability: 'present' as const }))
     availabilityControllers.add(controller)
     return controller
+  }
+
+  const renderMobile = (ui: React.ReactElement) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
   }
 
   afterEach(() => {
@@ -187,13 +234,14 @@ describe('MobileLayout - TagChipEditor Integration', () => {
     const state = createMockState()
     render(<MobileLayout state={state} />)
 
+    const posEditor = document.getElementById('prompt-mobile-Main_Positive_Prompt')!
     // Tag chips should be rendered as individual elements
-    expect(screen.getByText('1girl')).toBeInTheDocument()
-    expect(screen.getByText('masterpiece')).toBeInTheDocument()
-    expect(screen.getByText('high quality')).toBeInTheDocument()
+    expect(within(posEditor).getByText('1girl')).toBeInTheDocument()
+    expect(within(posEditor).getByText('masterpiece')).toBeInTheDocument()
+    expect(within(posEditor).getByText('high quality')).toBeInTheDocument()
 
     // Mode toggle button should say "テキスト入力モード切替"
-    expect(screen.getByText('テキスト入力モード切替')).toBeInTheDocument()
+    expect(within(posEditor).getByText('テキスト入力モード切替')).toBeInTheDocument()
   })
 
   it('renders WorkflowActionsMenu next to mobile workflow select and executes workflow actions (AC-6)', () => {
@@ -213,54 +261,43 @@ describe('MobileLayout - TagChipEditor Integration', () => {
     expect(handleSaveDefaultParams).toHaveBeenCalledTimes(1)
   })
 
-  it('switches between Chips Mode and Text Mode when clicking toggle button', () => {
+  it('[REQ-434/AC-20] switches between Chips Mode and Text Mode when clicking toggle button', () => {
     const state = createMockState()
-    render(<MobileLayout state={state} />)
+    renderMobile(<MobileLayout state={state} />)
 
-    const toggleButton = screen.getByText('テキスト入力モード切替')
+    const posEditor = document.getElementById('prompt-mobile-Main_Positive_Prompt')!
+    const toggleButton = within(posEditor).getByText('テキスト入力モード切替')
     fireEvent.click(toggleButton)
 
     // Should switch to Text Mode
-    expect(screen.getByText('Text Mode (Comma separated)')).toBeInTheDocument()
-    expect(screen.getByText('チップモード切替')).toBeInTheDocument()
+    expect(within(posEditor).getByText('Text Mode (Comma separated)')).toBeInTheDocument()
+    expect(within(posEditor).getByText('チップモード切替')).toBeInTheDocument()
 
     // Textarea should contain comma-separated prompt
-    const textarea = screen.getByDisplayValue('1girl, masterpiece, high quality')
+    const textarea = within(posEditor).getByDisplayValue('1girl, masterpiece, high quality')
     expect(textarea).toBeInTheDocument()
 
     // Toggle back to Chips Mode
-    fireEvent.click(screen.getByText('チップモード切替'))
-    expect(screen.getByText('Chips Mode')).toBeInTheDocument()
-    expect(screen.getByText('1girl')).toBeInTheDocument()
+    fireEvent.click(within(posEditor).getByText('チップモード切替'))
+    expect(within(posEditor).getByText('Chips Mode')).toBeInTheDocument()
+    expect(within(posEditor).getByText('1girl')).toBeInTheDocument()
   })
 
-  it('opens translation modal when clicking 翻訳 button', () => {
-    const openTranslationMock = vi.fn()
-    const state = createMockState({
-      promptTranslation: {
-        isOpen: false,
-        activeRole: null,
-        mode: 'prompt',
-        sourceText: '',
-        translatedText: '',
-        meta: null,
-        isTranslating: false,
-        error: null,
-        openTranslation: openTranslationMock,
-        closeTranslation: vi.fn(),
-        setMode: vi.fn(),
-        setSourceText: vi.fn(),
-        executeTranslate: vi.fn(),
-        applyToPrompt: vi.fn(),
-      },
-    })
+  it('[REQ-434/AC-9] opens MobileTranslationSheet when clicking 翻訳 button', async () => {
+    const state = createMockState()
 
-    render(<MobileLayout state={state} />)
+    renderMobile(<MobileLayout state={state} />)
 
-    const translateBtn = screen.getByText('翻訳')
+    const translateBtn = screen.getByTestId('mobile-translation-toggle-btn')
     fireEvent.click(translateBtn)
 
-    expect(openTranslationMock).toHaveBeenCalledWith('Main_Positive_Prompt', '1girl, masterpiece, high quality')
+    expect(await screen.findByTestId('mobile-translation-sheet')).toBeInTheDocument()
+    expect(translatePromptMock).toHaveBeenCalledWith({
+      prompt: '1girl, masterpiece, high quality',
+      source_lang: 'en',
+      target_lang: 'ja',
+      repack: false,
+    })
   })
 
   it('switches the mounted mobile panels without losing the prompt draft or history selection', () => {
@@ -363,7 +400,7 @@ describe('MobileLayout - TagChipEditor Integration', () => {
     expect(removeSet).toHaveBeenCalledWith('default')
   })
 
-  it('preserves prompt values and does not overwrite with empty strings when switching prompt tabs on mobile', () => {
+  it('preserves prompt values and does not overwrite with empty strings when switching prompt fields on mobile', () => {
     const setParamValuesMock = vi.fn()
     const setActivePromptTabMock = vi.fn()
     const state = createMockState({
@@ -377,23 +414,27 @@ describe('MobileLayout - TagChipEditor Integration', () => {
       setParamValues: setParamValuesMock,
     })
 
-    const { rerender } = render(<MobileLayout state={state} />)
+    const { rerender } = renderMobile(<MobileLayout state={state} />)
 
     // Positiveプロンプトが表示されていることを確認
     expect(screen.getByText('1girl')).toBeInTheDocument();
     expect(screen.getByText('masterpiece')).toBeInTheDocument();
 
-    // Negativeタブへ切り替えをシミュレート (textMappings: id: 2, display_name: 'Negative Prompt')
-    const negativeTab = screen.getByText('Negative Prompt')
-    fireEvent.click(negativeTab)
+    // Negative欄へドロップダウン切り替えをシミュレート (textMappings: id: 2, display_name: 'Negative Prompt')
+    const select = screen.getByTestId('mobile-prompt-field-select') as HTMLSelectElement
+    fireEvent.change(select, { target: { value: '2' } })
     expect(setActivePromptTabMock).toHaveBeenCalledWith('Main_Negative_Prompt')
 
-    // タブが Negative に切り替わった状態を rerender
+    // 欄が Negative に切り替わった状態を rerender
     const updatedState = {
       ...state,
       activePromptTab: 'Main_Negative_Prompt',
     }
-    rerender(<MobileLayout state={updatedState} />)
+    rerender(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MobileLayout state={updatedState} />
+      </QueryClientProvider>
+    )
 
     // Negativeプロンプトがチップとして描画され、空文字での破壊的書き換え（setParamValues({ ... "" })）が呼ばれていないことを確認
     expect(screen.getByText('worst quality')).toBeInTheDocument();
@@ -453,7 +494,7 @@ describe('MobileLayout - TagChipEditor Integration', () => {
     expect(screen.getByTestId('resource-hover-monitor')).toBeInTheDocument()
 
     // Actions row contains workflow selector, WorkflowActionsMenu, and Anima toggle
-    expect(screen.getByRole('combobox')).toHaveAttribute('id', 'workflow-select-mobile')
+    expect(document.getElementById('workflow-select-mobile')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ワークフロー設定' })).toBeInTheDocument()
     expect(screen.getByText('Anima特化')).toBeInTheDocument()
   })
@@ -569,7 +610,13 @@ describe('MobileLayout - TagChipEditor Integration', () => {
 
     it('enforces Natural Zone ergonomics with maxHeight 40vh and 44px touch targets', () => {
       const state = createMockState()
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
 
       const actionBar = screen.getByTestId('mobile-action-bar')
       expect(actionBar.style.maxHeight).toBe('40vh')
@@ -601,7 +648,7 @@ describe('MobileLayout - TagChipEditor Integration', () => {
   })
 
   describe('REQ-363: Mobile Layout Optimization (T1)', () => {
-    it('[REQ-363/AC-1] renders prompt tabs with shrink-0 and whitespace-nowrap preventing overlap', () => {
+    it('[REQ-363/AC-1][REQ-434/AC-1] renders heading dropdown for prompt fields instead of horizontal prompt tabs', () => {
       const state = createMockState({
         textMappings: [
           { id: 1, role: 'positive', display_name: 'Positive Prompt' },
@@ -610,15 +657,11 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         ],
         activePromptTab: 'positive',
       })
-      render(<MobileLayout state={state} />)
+      renderMobile(<MobileLayout state={state} />)
 
-      const posBtn = screen.getByRole('button', { name: 'Positive Prompt' })
-      const negBtn = screen.getByRole('button', { name: 'Negative Prompt' })
-      const styleBtn = screen.getByRole('button', { name: 'Style Enhancer' })
-
-      expect(posBtn).toHaveClass('shrink-0', 'whitespace-nowrap')
-      expect(negBtn).toHaveClass('shrink-0', 'whitespace-nowrap')
-      expect(styleBtn).toHaveClass('shrink-0', 'whitespace-nowrap')
+      const select = screen.getByTestId('mobile-prompt-field-select') as HTMLSelectElement
+      const optionTexts = Array.from(select.options).map((o) => o.textContent)
+      expect(optionTexts).toEqual(['Positive Prompt', 'Negative Prompt', 'Style Enhancer'])
     })
 
     it('[REQ-363/AC-2] keeps mobile action bar visible when tapping checkboxes or radio buttons', () => {
@@ -661,7 +704,13 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         previewImage: 'data:image/png;base64,mock',
         selectedImg: 'data:image/png;base64,mock',
       })
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
 
       // Verify that data-testid="mobile-main-preview" and preview toggle btn are completely absent
       expect(screen.queryByTestId('mobile-main-preview')).not.toBeInTheDocument()
@@ -703,7 +752,13 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         isGeneratingHere: true,
         progress: { percentage: 70 },
       })
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
 
       const header = screen.getByTestId('mobile-sticky-status-header')
       expect(header).toBeInTheDocument()
@@ -721,7 +776,13 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         selectedIds: new Set(),
         trialAvailability,
       })
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
 
       // Initially closed
       expect(screen.queryByTestId('mobile-image-sheet')).not.toBeInTheDocument()
@@ -751,7 +812,13 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         images: ['http://example.com/test.png'],
         selectedIds: new Set(),
       })
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
 
       expect(screen.queryByTestId('mobile-main-preview')).not.toBeInTheDocument()
     })
@@ -765,7 +832,13 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         images: [],
         selectedIds: new Set(),
       })
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
 
       fireEvent.click(screen.getByRole('button', { name: '履歴' }))
 
@@ -930,23 +1003,30 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         activePromptTab: 'Main_Negative_Prompt',
       })
 
-      render(<MobileLayout state={state} />)
+      renderMobile(<MobileLayout state={state} />)
 
       // Split editor should be present on mobile
       expect(screen.getByTestId('prompt-template-split-editor')).toBeInTheDocument()
 
-      // In mobile prompt tabs, assigned 'Positive Prompt' should NOT be present
-      expect(screen.queryByRole('button', { name: 'Positive Prompt' })).toBeNull()
-
-      // Unassigned 'Negative Prompt' MUST be present as a prompt tab
-      expect(screen.getByRole('button', { name: 'Negative Prompt' })).toBeInTheDocument()
+      const select = screen.getByTestId('mobile-prompt-field-select') as HTMLSelectElement
+      const optionTexts = Array.from(select.options).map((o) => o.textContent)
+      // In mobile prompt dropdown, assigned 'Positive Prompt' should NOT be present
+      expect(optionTexts).not.toContain('Positive Prompt')
+      // Unassigned 'Negative Prompt' MUST be present
+      expect(optionTexts).toContain('Negative Prompt')
     })
   })
 
   describe('REQ-371: Mobile Action Bar Z-Index and Stacking Context', () => {
     it('[REQ-371/AC-1] mobile-action-bar has opaque background and uses z-[var(--z-mobile-action-bar,40)] stacking context', () => {
       const state = createMockState()
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
       const actionBar = screen.getByTestId('mobile-action-bar')
 
       expect(actionBar.className).toContain('z-[var(--z-mobile-action-bar,40)]')
@@ -965,7 +1045,13 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         isConnected: true,
         selectedImg: { id: 10 } as any,
       })
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
       const actionBar = screen.getByTestId('mobile-action-bar')
       expect(actionBar.className).toContain('pointer-events-auto')
 
@@ -992,7 +1078,13 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         },
       })
       const state = createMockState()
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
 
       const actionBar = screen.getByTestId('mobile-action-bar')
       expect(actionBar.className).toContain('bottom-[calc(54px+env(safe-area-inset-bottom)+env(keyboard-inset-height,0px))]')
@@ -1150,18 +1242,11 @@ describe('MobileLayout - TagChipEditor Integration', () => {
       expect(addSetBtn.className).toContain('before:-inset-[9px]')
       expect(addSetBtn.parentElement?.className).toContain('gap-3')
 
-      const posTab = screen.getByRole('button', { name: 'Positive Prompt' })
-      expect(posTab).toHaveAttribute('data-tap-target-exempt')
-      expect(posTab.className).toContain('h-7')
-      expect(posTab.className).toContain('px-2.5')
-      expect(posTab.className).toContain('before:-inset-y-[9px]')
-      expect(posTab.parentElement?.className).toContain('py-2')
-
-      const collapseBtn = screen.getByRole('button', { name: /Positive Prompt Input/ })
-      expect(collapseBtn).toHaveAttribute('data-tap-target-exempt')
-      expect(collapseBtn.className).toContain('h-7')
-      expect(collapseBtn.className).toContain('before:-inset-y-2')
-      expect(collapseBtn.className).not.toContain('focus:outline-none')
+      const fieldSelect = screen.getByTestId('mobile-prompt-field-select')
+      expect(fieldSelect.className).toContain('min-h-[44px]')
+      expect(fieldSelect.className).toContain('min-w-0')
+      expect(fieldSelect.className).toContain('max-w-[200px]')
+      expect(fieldSelect.className).toContain('touch-manipulation')
 
       const copyBtn = screen.getByRole('button', { name: 'プロンプトをコピー (Main_Positive_Prompt)' })
       const clipboardMenuBtn = screen.getByRole('button', { name: 'クリップボード・履歴メニュー (Main_Positive_Prompt)' })
@@ -1204,7 +1289,13 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         activeSetId: 'default',
         removeSet,
       })
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
 
       expect(screen.queryByRole('button', { name: 'Defaultのタブを閉じる' })).not.toBeInTheDocument()
 
@@ -1232,7 +1323,13 @@ describe('MobileLayout - TagChipEditor Integration', () => {
         removeSet,
         handleClosePresetTabs,
       })
-      render(<MobileLayout state={state} />)
+      render(<MobileLayout state={state} />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            {children}
+          </QueryClientProvider>
+        ),
+      })
 
       fireEvent.click(screen.getByRole('button', { name: 'Set Bのタブ操作' }))
       fireEvent.click(screen.getByRole('button', { name: '左のタブをすべて閉じる' }))
@@ -1445,6 +1542,155 @@ describe('MobileLayout - TagChipEditor Integration', () => {
       fireEvent.click(roughBtn)
       expect(roughBtn).toHaveAttribute('aria-expanded', 'true')
       expect((document.getElementById('param-mobile-cfg_rough') as HTMLInputElement).value).toBe('5.0')
+    })
+  })
+
+  describe('REQ-434: Mobile Heading Dropdown, Non-Unmounting Editors, and MobileTranslationSheet', () => {
+    beforeEach(() => {
+      translatePromptMock.mockClear()
+      translatePromptMock.mockResolvedValue({
+        translated_prompt: '1人の少女、傑作、高品質',
+        source_lang: 'en',
+        target_lang: 'ja',
+      })
+      useGenerationStore.setState({ promptChips: {}, roleTextModes: {} } as any)
+    })
+
+    it('[REQ-434/AC-1] replaces Mobile Prompt Tabs row and collapse toggle with #mobile-prompt-field-select dropdown', () => {
+      const state = createMockState()
+      renderMobile(<MobileLayout state={state} />)
+
+      const select = screen.getByTestId('mobile-prompt-field-select') as HTMLSelectElement
+      expect(select).toHaveAttribute('id', 'mobile-prompt-field-select')
+      expect(select).toHaveAttribute('aria-label', 'プロンプト欄を選択')
+      expect(select.className).toContain('min-h-[44px]')
+      expect(select.className).toContain('min-w-0')
+      expect(select.className).toContain('max-w-[200px]')
+      expect(select.className).toContain('touch-manipulation')
+
+      // Legacy collapse toggle button ("Positive Prompt Input") and prompt tabs must not exist
+      expect(screen.queryByRole('button', { name: /Positive Prompt Input/i })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Positive Prompt' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Negative Prompt' })).toBeNull()
+    })
+
+    it('[REQ-434/AC-2] keeps all prompt TagChipEditors mounted with hidden/display:none when inactive, preserving disabled chips, input drafts, and undo history', () => {
+      const state = createMockState()
+      renderMobile(<MobileLayout state={state} />)
+
+      const posEditor = document.getElementById('prompt-mobile-Main_Positive_Prompt')!
+      const negEditor = document.getElementById('prompt-mobile-Main_Negative_Prompt')!
+      expect(posEditor).toBeInTheDocument()
+      expect(negEditor).toBeInTheDocument()
+
+      const posInput = posEditor.querySelector('input') as HTMLInputElement
+      fireEvent.change(posInput, { target: { value: 'draft_tag' } })
+      expect(posInput.value).toBe('draft_tag')
+
+      // Switch dropdown to Negative Prompt (id=2)
+      const select = screen.getByTestId('mobile-prompt-field-select') as HTMLSelectElement
+      fireEvent.change(select, { target: { value: '2' } })
+      expect(state.setActivePromptTab).toHaveBeenCalledWith('Main_Negative_Prompt')
+
+      // Positive editor must still be mounted and preserve draft_tag in input
+      expect(document.getElementById('prompt-mobile-Main_Positive_Prompt')).toBe(posEditor)
+      expect((posEditor.querySelector('input') as HTMLInputElement).value).toBe('draft_tag')
+
+      // Switch back to Positive Prompt (id=1)
+      fireEvent.change(select, { target: { value: '1' } })
+      expect((posEditor.querySelector('input') as HTMLInputElement).value).toBe('draft_tag')
+    })
+
+    it('[REQ-434/AC-3] formats option labels with stage prefix and distinguishes duplicate roles across stages', () => {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
+      queryClient.setQueryData(['stage-masters'], [
+        { id: 1, key: 'main', name: 'Main', suffix: '', search_keywords: [], previous_suffixes: [], is_builtin: true, is_active: true, sort_order: 0 },
+        { id: 2, key: 'rough', name: 'Rough', suffix: '_rough', search_keywords: [], previous_suffixes: [], is_builtin: true, is_active: true, sort_order: 1 },
+      ])
+      const mappingMasters = [{
+        id: 7, group_id: null, base_key: 'prompt', name: 'Prompt', param_name: 'text', input_type: 'textarea',
+        expected_class_types: null, base_title_patterns: null, sort_order: 0,
+        variants: [
+          { id: 71, master_id: 7, stage_id: 1, stage_key: 'main', stage_name: 'Main', stage_suffix: '', custom_role_override: null, computed_role: 'Positive_Prompt', extra_title_patterns: null, is_enabled: true },
+          { id: 72, master_id: 7, stage_id: 2, stage_key: 'rough', stage_name: 'Rough', stage_suffix: '_rough', custom_role_override: null, computed_role: 'Positive_Prompt', extra_title_patterns: null, is_enabled: true },
+        ],
+      }]
+      const state = createMockState({
+        mappingMasters,
+        textMappings: [
+          { id: 11, master_id: 7, variant_id: 71, node_id: '1', role: 'Positive_Prompt', display_name: 'Positive', input_type: 'textarea' },
+          { id: 12, master_id: 7, variant_id: 72, node_id: '2', role: 'Positive_Prompt', display_name: 'Positive', input_type: 'textarea' },
+        ],
+        activePromptTab: 'Positive_Prompt',
+      })
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MobileLayout state={state} />
+        </QueryClientProvider>
+      )
+
+      const select = screen.getByTestId('mobile-prompt-field-select') as HTMLSelectElement
+      const options = Array.from(select.options)
+      expect(options).toHaveLength(2)
+      expect(options[0].value).toBe('11')
+      expect(options[0].textContent).toBe('Main / Positive')
+      expect(options[1].value).toBe('12')
+      expect(options[1].textContent).toBe('Rough / Positive')
+
+      // Duplicate role DOM IDs include mapping id
+      expect(document.getElementById('prompt-mobile-Positive_Prompt-11')).toBeInTheDocument()
+      expect(document.getElementById('prompt-mobile-Positive_Prompt-12')).toBeInTheDocument()
+    })
+
+    it('[REQ-434/AC-9][REQ-434/AC-11] toggles MobileTranslationSheet, auto-updates on commit and field switch, and expands scroll container bottom padding', async () => {
+      const state = createMockState()
+      const { container } = renderMobile(<MobileLayout state={state} />)
+
+      const toggleBtn = screen.getByTestId('mobile-translation-toggle-btn')
+      expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByTestId('mobile-translation-sheet')).toBeNull()
+
+      // Tap toggle button -> opens sheet & triggers translation of current active field
+      fireEvent.click(toggleBtn)
+      expect(toggleBtn).toHaveAttribute('aria-expanded', 'true')
+      const sheet = await screen.findByTestId('mobile-translation-sheet')
+      expect(sheet).toBeInTheDocument()
+      expect(translatePromptMock).toHaveBeenCalledWith({
+        prompt: '1girl, masterpiece, high quality',
+        source_lang: 'en',
+        target_lang: 'ja',
+        repack: false,
+      })
+      expect(await screen.findByText('1人の少女、傑作、高品質')).toBeInTheDocument()
+
+      // Scroll container bottom padding is expanded while sheet is open
+      const scrollContainer = container.firstElementChild as HTMLElement
+      expect(scrollContainer.style.paddingBottom).not.toBe('')
+      expect(scrollContainer.style.scrollPaddingBottom).not.toBe('')
+
+      // Switch field via dropdown while sheet is open -> auto-updates translation
+      translatePromptMock.mockResolvedValueOnce({
+        translated_prompt: '低品質、ぼやけ',
+        source_lang: 'en',
+        target_lang: 'ja',
+      })
+      const select = screen.getByTestId('mobile-prompt-field-select') as HTMLSelectElement
+      fireEvent.change(select, { target: { value: '2' } })
+
+      expect(translatePromptMock).toHaveBeenLastCalledWith({
+        prompt: 'low quality, blurry',
+        source_lang: 'en',
+        target_lang: 'ja',
+        repack: false,
+      })
+      expect(await screen.findByText('低品質、ぼやけ')).toBeInTheDocument()
+
+      // Close sheet via toggle button -> restores scroll padding
+      fireEvent.click(toggleBtn)
+      expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByTestId('mobile-translation-sheet')).toBeNull()
+      expect(scrollContainer.style.paddingBottom).toBe('')
     })
   })
 })

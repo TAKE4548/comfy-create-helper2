@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useGenerationStore } from '../../../store/useGenerationStore'
 import {
   Zap, Plus, ChevronRight, ChevronDown, Undo2, Redo2, Library,
@@ -15,9 +15,12 @@ import { AppliedAssetChips } from './AppliedAssetChips'
 import { AuditPanel } from './AuditPanel'
 import { MappingErrorPanel } from './MappingErrorPanel'
 import { ParamPanel } from './ParamPanel'
-import { TagChipEditor } from '../../../components/TagChipEditor'
+import { TagChipEditor, type TagChipEditorFocusInfo } from '../../../components/TagChipEditor'
+import { chipsToString } from '../../../components/TagChipEditor/useChipParser'
 import { PromptSectionClipboardMenu } from './PromptSectionClipboardMenu'
 import { PromptTemplateSplitEditor } from './PromptTemplateSplitEditor'
+import { PromptTranslationPanel } from './PromptTranslationPanel'
+import { useFieldTranslation } from '../hooks/useFieldTranslation'
 import { isWorkflowTemplateActive } from '../../../utils/promptTemplateEngine'
 import { GenerateModalsOverlay } from '../sections/GenerateModalsOverlay'
 import { GenerationGallerySection } from '../sections/GenerationGallerySection'
@@ -113,7 +116,6 @@ export const DesktopLayout = ({
     saveDefaultParamsMutation,
     isAnimaMode,
     setIsAnimaMode,
-    promptTranslation,
   } = state
 
   const isTemplateActive = isWorkflowTemplateActive(workflow?.prompt_template_config)
@@ -194,6 +196,88 @@ export const DesktopLayout = ({
   const handleChipsChange = useCallback((role: string, chips: any) => {
     setPromptChips(role, chips)
   }, [setPromptChips])
+
+  const fieldTranslation = useFieldTranslation()
+  const translationPanelRef = useRef<HTMLDivElement | null>(null)
+  const [activeTranslationTarget, setActiveTranslationTarget] = useState<{
+    mappingId: number
+    role: string
+    fieldLabel: string
+    editorEl: HTMLElement | null
+    activeEl: HTMLElement | null
+    expandedChipEl: HTMLElement | null
+  } | null>(null)
+  const activeTranslationTargetRef = useRef(activeTranslationTarget)
+  activeTranslationTargetRef.current = activeTranslationTarget
+
+  const getEffectivePromptText = useCallback(
+    (role: string) => {
+      const chips = promptChips?.[role]
+      if (chips && chips.length > 0) {
+        return chipsToString(chips, isAnimaMode)
+      }
+      return paramValues[role] ?? ''
+    },
+    [promptChips, isAnimaMode, paramValues]
+  )
+
+  const handleCloseTranslationPanel = useCallback(() => {
+    setActiveTranslationTarget(null)
+    fieldTranslation.reset()
+  }, [fieldTranslation])
+
+  const handleEditorFocusChange = useCallback(
+    (mappingId: number, role: string, fieldLabel: string, info: TagChipEditorFocusInfo) => {
+      if (info.focused) {
+        const current = activeTranslationTargetRef.current
+        const isSwitchingField = !current || current.mappingId !== mappingId
+        setActiveTranslationTarget({
+          mappingId,
+          role,
+          fieldLabel,
+          editorEl: info.containerEl,
+          activeEl: info.activeEl,
+          expandedChipEl: info.expandedChipEl,
+        })
+        if (isSwitchingField) {
+          void fieldTranslation.translate(getEffectivePromptText(role))
+        }
+      } else {
+        const current = activeTranslationTargetRef.current
+        if (!current || current.mappingId !== mappingId) return
+        const candidateEl =
+          info.activeEl ?? ((typeof document !== 'undefined' ? document.activeElement : null) as HTMLElement | null)
+        if (candidateEl && translationPanelRef.current?.contains(candidateEl)) {
+          return
+        }
+        handleCloseTranslationPanel()
+      }
+    },
+    [fieldTranslation, getEffectivePromptText, handleCloseTranslationPanel]
+  )
+
+  useEffect(() => {
+    if (!activeTranslationTarget || typeof document === 'undefined') return
+    const handleDocumentFocusOut = (event: FocusEvent) => {
+      const panelEl = translationPanelRef.current
+      if (!panelEl) return
+      const targetEl = event.target as HTMLElement | null
+      if (!targetEl || !panelEl.contains(targetEl)) return
+      const relatedEl =
+        (event.relatedTarget as HTMLElement | null) ??
+        ((document.activeElement as HTMLElement | null) ?? null)
+      const current = activeTranslationTargetRef.current
+      if (
+        relatedEl &&
+        (panelEl.contains(relatedEl) || (current?.editorEl && current.editorEl.contains(relatedEl)))
+      ) {
+        return
+      }
+      handleCloseTranslationPanel()
+    }
+    document.addEventListener('focusout', handleDocumentFocusOut)
+    return () => document.removeEventListener('focusout', handleDocumentFocusOut)
+  }, [activeTranslationTarget, handleCloseTranslationPanel])
 
   const [isBypassSettingsOpen, setIsBypassSettingsOpen] = useState(false)
   const [isParamSyncSettingsOpen, setIsParamSyncSettingsOpen] = useState(false)
@@ -525,7 +609,6 @@ export const DesktopLayout = ({
                   tagSets={tagSets}
                   activeBaseModelId={workflow?.target_base_model_id}
                   addAppliedAsset={addAppliedAsset}
-                  onOpenTranslation={promptTranslation.openTranslation}
                   onOpenSaveAsTagSet={setSaveAsTagSetRole}
                 />
               </div>
@@ -575,6 +658,22 @@ export const DesktopLayout = ({
                     chips={promptChips?.[m.role!]}
                     onChipsChange={(chips) => handleChipsChange(m.role!, chips)}
                     onChange={(val) => setParamValues({ ...paramValues, [m.role!]: val })}
+                    onCommit={(effectiveText) => {
+                      const current = activeTranslationTargetRef.current
+                      if (current && current.mappingId === m.id) {
+                        void fieldTranslation.translate(effectiveText)
+                      }
+                    }}
+                    onEditorFocusChange={(info) =>
+                      handleEditorFocusChange(
+                        m.id,
+                        m.role!,
+                        group.stageKey !== 'unknown' && group.stageName
+                          ? `${group.stageName} / ${promptName}`
+                          : promptName,
+                        info
+                      )
+                    }
                     showModeStatus={false}
                     toolbarStart={(
                       <div className="relative flex w-full min-w-0 flex-wrap items-center gap-1.5">
@@ -585,17 +684,6 @@ export const DesktopLayout = ({
                           onOpenSaveAsTagSet={() => setSaveAsTagSetRole(m.role!)}
                           menuAlign="start"
                         />
-                        <button
-                          type="button"
-                          onClick={() => promptTranslation.openTranslation(m.role!, paramValues[m.role!] || '')}
-                          className={`flex items-center gap-1 text-[10px] px-2 py-0.5 border rounded transition-all ${
-                            promptTranslation.isOpen && promptTranslation.activeRole === m.role
-                              ? 'border-[#7C6FDD] bg-[#7C6FDD]/15 text-[#7C6FDD]'
-                              : 'bg-surface-2 border-[rgba(255,255,255,0.06)] text-zinc-400 hover:text-[#7C6FDD] hover:border-[#7C6FDD]/40'
-                          }`}
-                        >
-                          <span>翻訳</span>
-                        </button>
                         <button type="button" id={`add-asset-btn-${m.role!}`}
                           onClick={() => setOpenAddAssetRole(openAddAssetRole === m.role ? null : m.role!)}
                           className="flex items-center gap-1 text-[10px] px-2 py-0.5 bg-surface-2 border border-[rgba(255,255,255,0.06)] rounded text-zinc-400 hover:text-accent-green hover:border-accent-green/30 transition-all">
@@ -915,6 +1003,23 @@ export const DesktopLayout = ({
           className="w-full h-full"
         />
       </div>
+
+      <PromptTranslationPanel
+        isOpen={Boolean(activeTranslationTarget)}
+        fieldLabel={activeTranslationTarget?.fieldLabel ?? 'プロンプト'}
+        status={fieldTranslation.status}
+        translatedText={fieldTranslation.translatedText}
+        errorMessage={fieldTranslation.errorMessage}
+        isLoading={fieldTranslation.isLoading}
+        editorEl={activeTranslationTarget?.editorEl ?? null}
+        activeEl={activeTranslationTarget?.activeEl ?? null}
+        expandedChipEl={activeTranslationTarget?.expandedChipEl ?? null}
+        onRetry={() => {
+          void fieldTranslation.retry()
+        }}
+        onClose={handleCloseTranslationPanel}
+        panelRef={translationPanelRef}
+      />
 
       <GenerateModalsOverlay
         state={state}

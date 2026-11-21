@@ -1,10 +1,10 @@
 # Prompt Surgeon — 共通仕様書 (SPEC_COMMON)
 
-**バージョン**: 2.10
-**最終更新**: 2026-11-17
+**バージョン**: 2.11
+**最終更新**: 2026-11-21
 **ステータス**: 現行実装と承認済み契約を記載（全体QA状況は検証計画を参照）。§1-6・§5-6のモバイルUI共通規約は採用済みだが、導入状況が「導入前」の規則は現行の挙動を表さない
 
-> 関連仕様書: [SPEC_SUMMARY.md](./SPEC_SUMMARY.md) / [REQ-332設計](../design/REQ-332.md) / [REQ-332検証計画](../design/REQ-332-test-plan.md) / [REQ-334設計](../design/REQ-334.md) / [REQ-334検証計画](../design/REQ-334-test-plan.md) / [REQ-334-T10正本同期](../backlog/task/archive/REQ-334-T10.md) / [REQ-365設計](../design/REQ-365.md) / [REQ-346設計](../design/REQ-346.md) / [REQ-378設計](../design/REQ-378.md) / [REQ-408設計](../design/REQ-408.md) / [REQ-427設計](../design/REQ-427.md) / [REQ-433設計](../design/REQ-433.md)
+> 関連仕様書: [SPEC_SUMMARY.md](./SPEC_SUMMARY.md) / [REQ-332設計](../design/REQ-332.md) / [REQ-332検証計画](../design/REQ-332-test-plan.md) / [REQ-334設計](../design/REQ-334.md) / [REQ-334検証計画](../design/REQ-334-test-plan.md) / [REQ-334-T10正本同期](../backlog/task/archive/REQ-334-T10.md) / [REQ-365設計](../design/REQ-365.md) / [REQ-346設計](../design/REQ-346.md) / [REQ-378設計](../design/REQ-378.md) / [REQ-408設計](../design/REQ-408.md) / [REQ-427設計](../design/REQ-427.md) / [REQ-433設計](../design/REQ-433.md) / [REQ-434設計](../design/REQ-434.md)
 
 ---
 
@@ -239,7 +239,7 @@
 
 | 項目 | 判断が必要な内容 | 影響画面 | 判断の場 | 状態 |
 |---|---|---|---|---|
-| `TagChipEditor`／`TagChip` のチップ密度 | チップの寸法・編集操作を変えるか。Generate限定の例外とするか、共有部品として全利用箇所で変えるか。MUI-06の有効タップ領域との両立。 | Generateのプロンプト、Tag Setの作成・編集（`TagSetFormFields` 経由）、LoRA、Studio（`MatrixGenerationStep`） | 担当: REQ-384 | 未承認 |
+| `TagChipEditor`／`TagChip` のチップ密度 | チップの寸法・編集操作を変えるか。Generate限定の例外とするか、共有部品として全利用箇所で変えるか。MUI-06の有効タップ領域との両立。 | Generateのプロンプト、Tag Setの作成・編集（`TagSetFormFields` 経由）、LoRA、Studio（`MatrixGenerationStep`） | 担当: REQ-384（REQ-434 で置換整理） | 確定済み（編集操作のその場展開化と共有部品としての全利用箇所適用は REQ-434 で承認・導入完了。チップ密度は変更なし・非対象として見送り） |
 | `ImageCarousel` の中央配置 | カード画像の中央配置を共有部品のグローバルな変更とするか、一覧側の対応にとどめるか。 | LoRA・Tag Setの一覧、`ImageCarousel` の他の利用箇所（§4-2） | REQ-376の設計時（影響調査） | 未承認 |
 | `MultiSelectToolbar` の統合 | モバイルの状態バー・下部ドック（§5-6）を共有部品（`MultiSelectToolbar`／`useMultiSelect`）へ統合するか、画面ごとの適用にとどめるか。Generateは画面内の独自の選択バーを使う。 | History一覧・アルバム詳細、Generate履歴、`MultiSelectToolbar` を使うLoRA・Tag Set・Settings | REQ-375の設計時（利用箇所の調査） | 未承認 |
 | `TagSetFormFields` のスクロール仕様 | Subsetsの内部スクロール（`max-h-[160px] overflow-y-auto`）を廃止し親コンテナへ統合。全利用箇所（TagSetDetailModal, TagSetCreateModal, TagSetEditModal）への影響調査を経て承認・適用。 | Tag Setの作成・編集、`TagSetFormFields` の全利用箇所 | REQ-377 | 承認済み・導入完了 |
@@ -310,8 +310,8 @@
 
 ```
 frontend/src/components/TagChipEditor/
-  index.tsx           — メインコンポーネント（テキスト/チップ切替、イベントリスナー）
-  TagChip.tsx         — 1チップの UI（有効/無効/編集中/重み調整メニュー）
+  index.tsx           — メインコンポーネント（テキスト/チップ切替、単一展開調停、確定通知・フォーカス通知）
+  TagChip.tsx         — 1チップの UI（有効/無効/その場展開編集 <textarea>/重み調整コントロール）
   TagInput.tsx        — 新規タグ入力フィールド（カンマ・Enter確定・ペースト一括入力）
   useChipHistory.ts   — Undo/Redo 管理フック
   useChipParser.ts    — テキスト文字列 ↔ TagChip[] 相互変換
@@ -334,12 +334,22 @@ type TagChip = {
 ### 3-4. Props
 
 ```typescript
+export interface TagChipEditorFocusInfo {
+  focused: boolean;
+  containerEl: HTMLElement | null;
+  activeEl: HTMLElement | null;
+  expandedChipEl: HTMLElement | null;
+}
+
 interface TagChipEditorProps {
   id?: string;
   value?: string;                         // カンマ区切りプロンプト文字列（フォールバック用）
   onChange?: (val: string) => void;       // 有効チップのみをカンマ連結した文字列を返す
   chips?: TagChip[];                      // 構造体チップ配列（SSoT）
   onChipsChange?: (chips: TagChip[]) => void; // チップ変更通知（無効タグ保持）
+  onCommit?: (committedPrompt: string) => void; // 編集確定時（チップ確定/追加/削除/トグル/強度変更/D&D/Undo-Redo、テキストモードでの区切り文字（`,` / `.`）入力・blur・600ms入力停止デバウンス）の確定文字列通知（REQ-434）
+  onEditorFocusChange?: (info: TagChipEditorFocusInfo) => void; // エディタ領域のフォーカス進入・離脱およびコンテナ/アクティブ要素/展開チップ要素矩形解決用の通知（REQ-434）
+  textCommitDebounceMs?: number;          // テキスト入力モードでの入力停止 onCommit デバウンス時間（既定 600ms、REQ-434）
   placeholder?: string;
   variant?: string;
   defaultTextMode?: boolean;              // テキストモード初期状態
@@ -356,20 +366,19 @@ interface TagChipEditorProps {
 
 ### 3-5. チップのインタラクション
 
+旧来のポップオーバーサブメニュー、チップ単位和訳カード、翻訳ボタン、および別経路のダブルクリック入力を廃止し、共有コンポーネント（Generate・Tag Set・LoRA・Studio 全利用箇所共通）として**その場展開編集（in-place expansion）**に統一する（REQ-434）。チップの通常時の寸法（チップ密度）は変更しない。
+
 | 操作 | 動作 |
 |---|---|
-| クリック（テキスト部） | サブメニュー表示（タグ名直接編集、有効/無効トグル、**タグ強度（重み）スライダー調整**）。展開時に確定済み本文の和訳カードを自動表示する |
-| サブメニュー内タグ名入力 | タグ単語のインライン編集（Enter/Blurで確定、既存重みを維持）。編集中は直前の確定本文に対応する和訳を維持し、確定後は新しい本文で自動取得してカードを更新する。Escapeでは入力を取り消してサブメニューを閉じる |
-| 和訳カード | 取得中、失敗、空応答、タイムアウトの状態を表示する。新しい本文の取得中は直前の和訳を維持し、タイムアウト後も取得処理は継続する。本文が変わった後に到着した古い取得結果は表示しない |
-| 翻訳ボタン | 和訳カードの表示を任意に切り替える |
-| サブメニュー内強度スライダー | `(tag:0.5)` 〜 `(tag:2.0)` の範囲で強度をリアルタイム更新（1.0 の場合は通常タグに復帰） |
-| `×` クリック | チップ削除 |
-| ドラッグ&ドロップ | 並び替え（@dnd-kit/sortable、マウス最小8px移動 / タッチ最小5px移動、面積重複20%以上またはポインタ直下進入による即時スロットシフト判定、およびヒステリシスによるチャタリング抑止、半透明ゴースト表示） |
-| ダブルクリック | チップ直接インライン編集モード |
-| `Delete` / `Backspace`（チップ本体フォーカス中） | チップ削除（※サブメニュー展開中や強度入力欄フォーカス時は伝播遮断されチップ削除は抑止される） |
-| `Space`（チップ本体フォーカス中） | 有効 ↔ 無効 トグル（※サブメニュー展開中は伝播遮断） |
-| `Ctrl+D`（チップ本体フォーカス中） | チップ複製（※サブメニュー展開中は伝播遮断） |
-| サブメニュー内でのキーボード操作 | キー伝播境界（`e.stopPropagation()`）により親チップショートカットへの漏洩を防止。強度直接入力欄での `Backspace`/`Delete` による数値編集が可能。`Escape` でサブメニュー終了。 |
+| クリック / タップ（テキスト部） | チップがその場でインライン展開編集状態に切り替わる（ポップオーバーやチップ単位和訳カードは表示しない）。同一 `TagChipEditor` 内で同時に展開できるチップは最大1つのみ（単一展開調停）とし、別チップを展開すると直前の展開チップは編集内容を確定して閉じる |
+| 展開時のタグ名編集（単一 `<textarea>`） | 展開チップ内に自動フォーカス付きの単一 `<textarea>` を表示する。入力行数が最大4行に達するまでは内容に応じて高さが自動伸長し、4行を超える長文では `<textarea>` 内部の縦スクロールに切り替わる。`Enter`（改行挿入なし）または外側クリック / フォーカス離脱（`blur`）で既存重みを維持したまま確定して閉じ、`onCommit` を通知する。日本語 IME 変換中（`e.nativeEvent.isComposing \|\| e.keyCode === 229`）の `Enter` では確定・クローズを行わない。`Escape` では編集前の値へ破棄して閉じる |
+| 展開時のコントロール（有効/無効・強度調整） | 展開チップ内に有効/無効トグルおよびタグ強度（重み）スライダー・数値調整（`(tag:0.5)` 〜 `(tag:2.0)`、1.0 の場合は通常タグに復帰）をインライン配置する。モバイル（幅767px以下）では各操作コントロールの有効タップ領域を最小 44×44px 以上確保する |
+| `×` クリック | チップ削除（確定通知 `onCommit` を発火） |
+| ドラッグ&ドロップ | 並び替え（@dnd-kit/sortable、マウス最小8px移動 / タッチ最小5px移動、面積重複20%以上またはポインタ直下進入による即時スロットシフト判定、およびヒステリシスによるチャタリング抑止、半透明ゴースト表示。展開中はドラッグ開始を抑止し、テキスト選択・スライダー操作と競合させない） |
+| `Delete` / `Backspace`（通常チップ本体フォーカス中） | チップ削除（※その場展開編集中や `<textarea>`・強度入力欄フォーカス時はキー伝播が遮断されチップ削除は抑止される） |
+| `Space`（通常チップ本体フォーカス中） | 有効 ↔ 無効 トグル（※その場展開編集中はキー伝播遮断） |
+| `Ctrl+D`（通常チップ本体フォーカス中） | チップ複製（※その場展開編集中はキー伝播遮断） |
+| 展開編集中でのキーボード操作 | キー伝播遮断境界（`e.stopPropagation()`）により、親チップのショートカット（`Delete`/`Backspace`/`Space`/`Ctrl+D`）や Generate 画面全体のショートカットへの漏洩を防止する。`<textarea>` および強度直接入力欄での文字・数値編集が可能。`Escape` で編集をキャンセルして通常チップ表示へ戻る |
 
 ### 3-6. 新規タグ入力（TagInput）
 

@@ -39,7 +39,6 @@ export interface PromptTemplateSplitEditorProps {
   tagSets?: TagSet[]
   activeBaseModelId?: number | null
   addAppliedAsset: (role: string, asset: Omit<AppliedAsset, 'id' | 'enabled'>) => void
-  onOpenTranslation?: (targetKey: string, currentValue: string, onApplyText?: (newText: string) => void) => void
   onOpenSaveAsTagSet?: (label: string, currentValue: string) => void
 }
 
@@ -52,7 +51,6 @@ export const PromptTemplateSplitEditor: React.FC<PromptTemplateSplitEditorProps>
   tagSets = [],
   activeBaseModelId,
   addAppliedAsset,
-  onOpenTranslation,
   onOpenSaveAsTagSet,
 }) => {
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
@@ -378,24 +376,6 @@ export const PromptTemplateSplitEditor: React.FC<PromptTemplateSplitEditorProps>
                                         }
                                         menuAlign="start"
                                       />
-                                      {onOpenTranslation && (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            onOpenTranslation(
-                                              `${sec.id}:${instIdx}:${blk.id}`,
-                                              currentValue,
-                                              (newText) => {
-                                                const parsed = parseToChips(newText)
-                                                handleBlockChipsChange(sec.id, instIdx, blk.id, parsed)
-                                              }
-                                            )
-                                          }
-                                          className="flex items-center gap-1 text-[10px] px-2 py-0.5 border rounded border-[rgba(255,255,255,0.06)] bg-surface-2 text-zinc-400 hover:text-[#7C6FDD] hover:border-[#7C6FDD]/40 transition-all"
-                                        >
-                                          <span>翻訳</span>
-                                        </button>
-                                      )}
                                       <button
                                         type="button"
                                         data-testid={`add-asset-btn-${sec.id}-${instIdx}-${blk.id}`}
