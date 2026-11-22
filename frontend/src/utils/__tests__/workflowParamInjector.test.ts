@@ -690,6 +690,118 @@ describe('workflowParamInjector', () => {
         expect(nodeInputs.value).toBe(12345)
         expect(nodeInputs.seed).toBeUndefined()
       })
+
+      it('[REQ-438/AC-1] resolves fallback noise_seed without creating inputs.seed when input_name "seed" is absent on node', () => {
+        const dedicatedWorkflow: Workflow = {
+          ...mockWorkflow,
+          json_body: {
+            '1': {
+              class_type: 'SamplerCustom',
+              inputs: {
+                noise_seed: 123,
+              },
+            },
+          },
+          mappings: [
+            {
+              id: 1,
+              master_id: 1,
+              node_id: '1',
+              role: 'Sampler_Seed',
+              param_name: 'seed',
+              input_name: 'seed',
+              fallback_param_names: ['noise_seed'],
+              input_type: 'seed',
+              display_name: 'Seed',
+            },
+          ],
+        }
+
+        expect(getInitialParams(dedicatedWorkflow)).toMatchObject({ Sampler_Seed: '123' })
+
+        const result = injectWorkflowParams({
+          workflow: dedicatedWorkflow,
+          paramValues: { Sampler_Seed: '999' },
+          resolvedSeeds: { 'master:1:variant:legacy': 999 },
+        })
+        const nodeInputs = (result['1'] as any).inputs
+        expect(nodeInputs.noise_seed).toBe(999)
+        expect('seed' in nodeInputs).toBe(false)
+      })
+
+      it('[REQ-438/AC-1] legacy Sampler_Seed falls back to noise_seed without creating inputs.seed when explicit input_name "seed" is absent', () => {
+        const legacyWorkflow: Workflow = {
+          ...mockWorkflow,
+          json_body: {
+            '1': {
+              class_type: 'SamplerCustom',
+              inputs: {
+                noise_seed: 123,
+              },
+            },
+          },
+          mappings: [
+            {
+              id: 1,
+              master_id: 1,
+              node_id: '1',
+              role: 'Sampler_Seed',
+              param_name: 'seed',
+              input_name: 'seed',
+              input_type: 'int',
+              display_name: 'Seed',
+            },
+          ],
+        }
+
+        const result = injectWorkflowParams({
+          workflow: legacyWorkflow,
+          paramValues: {},
+          seedOptions: { seed: 555, seedMode: 'fixed' },
+        })
+        const nodeInputs = (result['1'] as any).inputs
+        expect(nodeInputs.noise_seed).toBe(555)
+        expect('seed' in nodeInputs).toBe(false)
+      })
+
+      it('[REQ-438/AC-1] rejects missing candidates and preserves wired input_name without switching to fallback', () => {
+        const baseMapping: WorkflowMapping = {
+          id: 1,
+          master_id: 1,
+          node_id: '1',
+          role: 'Sampler_Seed',
+          param_name: 'seed',
+          input_name: 'seed',
+          fallback_param_names: ['noise_seed'],
+          input_type: 'seed',
+          display_name: 'Seed',
+        }
+        const missingWf: Workflow = {
+          ...mockWorkflow,
+          json_body: { '1': { inputs: { other: 1 } } },
+          mappings: [baseMapping],
+        }
+        expect(() =>
+          injectWorkflowParams({
+            workflow: missingWf,
+            paramValues: { Sampler_Seed: '42' },
+            resolvedSeeds: { 'master:1:variant:legacy': 42 },
+          }),
+        ).toThrow(/seed入力を解決できません/)
+
+        const wiredWf: Workflow = {
+          ...mockWorkflow,
+          json_body: { '1': { inputs: { seed: ['3', 0], noise_seed: 123 } } },
+          mappings: [baseMapping],
+        }
+        expect(() =>
+          injectWorkflowParams({
+            workflow: wiredWf,
+            paramValues: { Sampler_Seed: '42' },
+            resolvedSeeds: { 'master:1:variant:legacy': 42 },
+          }),
+        ).toThrow(/workflow参照/)
+      })
     })
   })
 

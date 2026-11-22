@@ -19,6 +19,34 @@ export const isValidSavedMapping = (mapping: SlotMapping, definitions: readonly 
   return definitions.some(d => d.masterId === mapping.master_id)
 }
 
+const nonEmptyTrimmed = (value?: string): string | undefined => {
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : undefined
+}
+
+const resolveSameNodeInputName = (
+  targetNodeId: string,
+  scanMatch?: { node_id?: string; input_name?: string },
+  saved?: { node_id?: string; input_name?: string },
+  rowInputName?: string,
+  rowNodeId?: string,
+): string | undefined => {
+  const trimmedTarget = targetNodeId.trim()
+  if (!trimmedTarget) return undefined
+  if (scanMatch?.node_id === trimmedTarget) {
+    const fromScan = nonEmptyTrimmed(scanMatch.input_name)
+    if (fromScan) return fromScan
+  }
+  if (saved?.node_id === trimmedTarget) {
+    const fromSaved = nonEmptyTrimmed(saved.input_name)
+    if (fromSaved) return fromSaved
+  }
+  if (rowNodeId?.trim() === trimmedTarget) {
+    return nonEmptyTrimmed(rowInputName)
+  }
+  return undefined
+}
+
 export interface StageSlotItem extends RowPresentation {
   slotKey: string // `v_${variant_id}` または `m_${master_id}`
   variantId?: number
@@ -169,9 +197,7 @@ export function useMasterMappingRows(
           }
 
           const savedSlot = savedByKey.get(canonicalSlotKey(master.id, variant.id))
-          const slotInputName = (slotMatched?.input_name && slotMatched.input_name.trim() !== '')
-            ? slotMatched.input_name.trim()
-            : (savedSlot?.input_name && savedSlot.input_name.trim() !== '' ? savedSlot.input_name.trim() : undefined)
+          const slotInputName = resolveSameNodeInputName(node_id, slotMatched, savedSlot)
 
           stageSlots.push({
             slotKey,
@@ -260,9 +286,7 @@ export function useMasterMappingRows(
 
         const isExistingMismatch = mismatchState[String(master.id)] ?? mismatchState[`m_${master.id}`] ?? false
         const savedSlot = savedByKey.get(canonicalSlotKey(master.id))
-        const legacyInputName = (matched?.input_name && matched.input_name.trim() !== '')
-          ? matched.input_name.trim()
-          : (savedSlot?.input_name && savedSlot.input_name.trim() !== '' ? savedSlot.input_name.trim() : undefined)
+        const legacyInputName = resolveSameNodeInputName(node_id, matched, savedSlot)
 
         const row: MasterMappingRow = {
           rowKey: `m_${master.id}`, slotKey: `m_${master.id}`,
@@ -507,14 +531,15 @@ export function useMasterMappingRows(
     for (const saved of storedMappings.current) {
       if (isValidSavedMapping(saved, allDefinitions) && !knownKeys.has(mappingSlotKey(saved, slotDefinitions(true)))) {
         const scanMatch = latestScan.current?.matched.find(m =>
-          (saved.variant_id != null
-            ? m.variant_id === saved.variant_id
-            : (m.master_id === saved.master_id && (m.variant_id == null || !m.variant_id)))
-          || (m.node_id === saved.node_id && m.master_id === saved.master_id)
+          m.node_id === saved.node_id && (
+            saved.variant_id != null
+              ? m.variant_id === saved.variant_id
+              : (m.master_id === saved.master_id && (m.variant_id == null || !m.variant_id))
+          )
+        ) ?? latestScan.current?.matched.find(m =>
+          m.node_id === saved.node_id && m.master_id === saved.master_id
         )
-        const resolvedInputName = (scanMatch?.input_name && scanMatch.input_name.trim() !== '')
-          ? scanMatch.input_name.trim()
-          : (saved.input_name && saved.input_name.trim() !== '' ? saved.input_name.trim() : undefined)
+        const resolvedInputName = resolveSameNodeInputName(saved.node_id, scanMatch, saved)
 
         results.push({
           master_id: saved.master_id,
@@ -529,29 +554,20 @@ export function useMasterMappingRows(
         for (const slot of r.stageSlots) {
           if (slot.node_id && slot.node_id.trim() !== '') {
             const saved = savedByKey.get(canonicalSlotKey(slot.masterId, slot.variantId))
+            const targetNodeId = saved?.node_id === slot.node_id ? saved.node_id : slot.node_id.trim()
             const scanMatch = latestScan.current?.matched.find(m =>
               (slot.variantId != null
                 ? m.variant_id === slot.variantId
                 : (m.master_id === slot.masterId && (m.variant_id == null || !m.variant_id)))
-              && (!slot.node_id || m.node_id === slot.node_id)
+              && m.node_id === targetNodeId
             ) ?? latestScan.current?.matched.find(m =>
-              m.node_id === slot.node_id && m.master_id === slot.masterId
-            ) ?? latestScan.current?.matched.find(m =>
-              slot.variantId != null
-                ? m.variant_id === slot.variantId
-                : (m.master_id === slot.masterId && (m.variant_id == null || !m.variant_id))
+              m.node_id === targetNodeId && m.master_id === slot.masterId
             )
-            const resolvedInputName = (scanMatch?.input_name && scanMatch.input_name.trim() !== '')
-              ? scanMatch.input_name.trim()
-              : ((saved?.input_name && saved.input_name.trim() !== '')
-                ? saved.input_name.trim()
-                : ((slot.input_name && slot.input_name.trim() !== '')
-                  ? slot.input_name.trim()
-                  : undefined))
+            const resolvedInputName = resolveSameNodeInputName(targetNodeId, scanMatch, saved, slot.input_name, slot.node_id)
 
             results.push({
               master_id: slot.masterId,
-              node_id: saved?.node_id === slot.node_id ? saved.node_id : slot.node_id.trim(),
+              node_id: targetNodeId,
               ...(slot.variantId !== undefined ? { variant_id: slot.variantId } : {}),
               ...(resolvedInputName ? { input_name: resolvedInputName } : {}),
             })
@@ -559,23 +575,17 @@ export function useMasterMappingRows(
         }
       } else if (r.node_id && r.node_id.trim() !== '') {
         const saved = storedMappings.current.find(m => m.master_id === r.master.id && m.variant_id == null)
+        const targetNodeId = saved?.node_id === r.node_id ? saved.node_id : r.node_id.trim()
         const scanMatch = latestScan.current?.matched.find(m =>
-          (m.master_id === r.master.id && (m.variant_id == null || !m.variant_id) && (!r.node_id || m.node_id === r.node_id))
-          || (m.node_id === r.node_id && m.master_id === r.master.id)
+          m.master_id === r.master.id && (m.variant_id == null || !m.variant_id) && m.node_id === targetNodeId
         ) ?? latestScan.current?.matched.find(m =>
-          m.master_id === r.master.id && (m.variant_id == null || !m.variant_id)
+          m.node_id === targetNodeId && m.master_id === r.master.id
         )
-        const resolvedInputName = (scanMatch?.input_name && scanMatch.input_name.trim() !== '')
-          ? scanMatch.input_name.trim()
-          : ((saved?.input_name && saved.input_name.trim() !== '')
-            ? saved.input_name.trim()
-            : ((r.input_name && r.input_name.trim() !== '')
-              ? r.input_name.trim()
-              : undefined))
+        const resolvedInputName = resolveSameNodeInputName(targetNodeId, scanMatch, saved, r.input_name, r.node_id)
 
         results.push({
           master_id: r.master.id,
-          node_id: saved?.node_id === r.node_id ? saved.node_id : r.node_id.trim(),
+          node_id: targetNodeId,
           ...(resolvedInputName ? { input_name: resolvedInputName } : {}),
         })
       }

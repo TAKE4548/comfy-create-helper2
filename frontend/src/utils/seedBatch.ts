@@ -2,7 +2,7 @@ import type { Workflow, WorkflowMapping, ParamSyncGroup } from '../api/types'
 import {
   MAX_SAFE_SEED, COMFY_RANDOM_SEED_MAX, readSeedSettings, resolveSeedSyncRoots, seedSlotKey,
 } from './seedModel'
-import { resolveSeedInputKey } from './seedInputResolver'
+import { collectSeedInputCandidates, resolveSeedInputKey } from './seedInputResolver'
 
 export interface ResolvedSeedItem {
   seedsBySlot: Record<string, number>
@@ -40,11 +40,9 @@ function collectTargets(workflow: Workflow): SeedTarget[] {
     const node = workflow.json_body[mapping.node_id]
     if (!isRecord(node) || !isRecord(node.inputs)) throw new Error(`${label}: workflow node ${mapping.node_id} or inputs are missing`)
     const inputs = node.inputs
-    const key = (typeof mapping.input_name === 'string' && mapping.input_name.trim().length > 0)
-      ? mapping.input_name.trim()
-      : resolveSeedInputKey(mapping, inputs)
+    const key = resolveSeedInputKey(mapping, inputs)
     if (!key) {
-      const candidates = [mapping.param_name, ...(mapping.fallback_param_names ?? [])].filter(Boolean).join(', ') || '(なし)'
+      const candidates = collectSeedInputCandidates(mapping).join(', ') || '(なし)'
       throw new Error(`${label}: seed入力を解決できません (node ${mapping.node_id}, 候補: ${candidates})`)
     }
     const target = `${mapping.node_id}\u0000${key}`

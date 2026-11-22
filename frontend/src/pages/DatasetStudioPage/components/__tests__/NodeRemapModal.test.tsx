@@ -181,7 +181,7 @@ describe('NodeRemapModal & isStudioAllowedRole (REQ-331-T3)', () => {
       })
     })
 
-    it('[REQ-423/AC-2] saves node remap preserving input_name and variant_id', async () => {
+    it('[REQ-438/AC-3] drops input_name when node changes while preserving variant_id and unchanged nodes input_name', async () => {
       const onSavedMock = vi.fn()
       const onCloseMock = vi.fn()
       const workflowWithInputNames: Workflow = {
@@ -229,7 +229,7 @@ describe('NodeRemapModal & isStudioAllowedRole (REQ-331-T3)', () => {
           mappings: [
             { master_id: 101, node_id: '10', variant_id: 101, input_name: 'custom_positive' },
             { master_id: 102, node_id: '11', variant_id: 102, input_name: 'custom_negative' },
-            { master_id: 103, node_id: '10', variant_id: 103, input_name: 'steps_input' },
+            { master_id: 103, node_id: '10', variant_id: 103 },
             { master_id: 104, node_id: '99', input_name: 'text_input' },
           ],
         })

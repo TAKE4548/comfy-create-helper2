@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app import models, schemas
 from app.schemas.workflow import parse_fallback_param_names
+from app.services.workflow_input_resolver import load_variant_lookup, resolve_mapping_input_name
 from app.services.workflow_scanner import scan_workflow_variants
 
 router = APIRouter(prefix="/api/workflows", tags=["workflows"])
@@ -83,14 +84,25 @@ def copy_workflow(workflow_id: int, payload: schemas.WorkflowCopyRequest, db: Se
     db.add(new_wf)
     db.flush()
     valid_masters, valid_variants = _load_valid_mapping_refs(db)
+    variants_by_id, variants_by_master = load_variant_lookup(db)
+    src_json_body = json.loads(src.json_body) if src.json_body else {}
     for m in src.mappings:
         if _is_valid_mapping_ref(m.master_id, m.variant_id, valid_masters, valid_variants):
+            resolved_input_name = resolve_mapping_input_name(
+                src_json_body,
+                m.node_id,
+                m.master_id,
+                m.variant_id,
+                m.input_name,
+                variants_by_id,
+                variants_by_master,
+            )
             db.add(models.WorkflowMapping(
                 workflow_id=new_wf.id,
                 master_id=m.master_id,
                 node_id=m.node_id,
                 variant_id=m.variant_id,
-                input_name=m.input_name or "",
+                input_name=resolved_input_name,
             ))
     for p in src.presets:
         new_preset = models.WorkflowPreset(
@@ -234,15 +246,42 @@ def update_workflow(workflow_id: int, payload: schemas.WorkflowUpdate, db: Sessi
             models.WorkflowMapping.workflow_id == workflow_id
         ).delete()
         valid_masters, valid_variants = _load_valid_mapping_refs(db)
+        variants_by_id, variants_by_master = load_variant_lookup(db)
+        active_json_body = (
+            payload.json_body
+            if payload.json_body is not None
+            else (json.loads(wf.json_body) if wf.json_body else {})
+        )
         for m in payload.mappings:
             if _is_valid_mapping_ref(m.master_id, m.variant_id, valid_masters, valid_variants):
+                resolved_input_name = resolve_mapping_input_name(
+                    active_json_body,
+                    m.node_id,
+                    m.master_id,
+                    m.variant_id,
+                    getattr(m, "input_name", ""),
+                    variants_by_id,
+                    variants_by_master,
+                )
                 db.add(models.WorkflowMapping(
                     workflow_id=workflow_id,
                     master_id=m.master_id,
                     node_id=m.node_id,
                     variant_id=m.variant_id,
-                    input_name=getattr(m, "input_name", "") or "",
+                    input_name=resolved_input_name,
                 ))
+    elif payload.json_body is not None:
+        variants_by_id, variants_by_master = load_variant_lookup(db)
+        for existing_m in wf.mappings:
+            existing_m.input_name = resolve_mapping_input_name(
+                payload.json_body,
+                existing_m.node_id,
+                existing_m.master_id,
+                existing_m.variant_id,
+                existing_m.input_name,
+                variants_by_id,
+                variants_by_master,
+            )
 
     db.commit()
     db.refresh(wf)
@@ -300,17 +339,28 @@ def rollback_workflow(workflow_id: int, db: Session = Depends(get_db)):
         models.WorkflowMapping.workflow_id == workflow_id
     ).delete()
     saved_mappings = json.loads(history.mappings)
+    restored_json_body = json.loads(history.json_body) if history.json_body else {}
     valid_masters, valid_variants = _load_valid_mapping_refs(db)
+    variants_by_id, variants_by_master = load_variant_lookup(db)
     for m in saved_mappings:
         m_id = m["master_id"]
         v_id = m.get("variant_id")
         if _is_valid_mapping_ref(m_id, v_id, valid_masters, valid_variants):
+            resolved_input_name = resolve_mapping_input_name(
+                restored_json_body,
+                m["node_id"],
+                m_id,
+                v_id,
+                m.get("input_name", ""),
+                variants_by_id,
+                variants_by_master,
+            )
             db.add(models.WorkflowMapping(
                 workflow_id=workflow_id,
                 master_id=m_id,
                 node_id=m["node_id"],
                 variant_id=v_id,
-                input_name=m.get("input_name", ""),
+                input_name=resolved_input_name,
             ))
     wf.mapping_slot_states = history.mapping_slot_states or "{}"
     wf.prompt_template_config = history.prompt_template_config or "{}"
@@ -354,14 +404,24 @@ def create_workflow(payload: schemas.WorkflowCreate, db: Session = Depends(get_d
     db.add(wf)
     db.flush()
     valid_masters, valid_variants = _load_valid_mapping_refs(db)
+    variants_by_id, variants_by_master = load_variant_lookup(db)
     for m in payload.mappings:
         if _is_valid_mapping_ref(m.master_id, m.variant_id, valid_masters, valid_variants):
+            resolved_input_name = resolve_mapping_input_name(
+                payload.json_body,
+                m.node_id,
+                m.master_id,
+                m.variant_id,
+                getattr(m, "input_name", ""),
+                variants_by_id,
+                variants_by_master,
+            )
             db.add(models.WorkflowMapping(
                 workflow_id=wf.id,
                 master_id=m.master_id,
                 node_id=m.node_id,
                 variant_id=m.variant_id,
-                input_name=getattr(m, "input_name", "") or "",
+                input_name=resolved_input_name,
             ))
     db.commit()
     db.refresh(wf)

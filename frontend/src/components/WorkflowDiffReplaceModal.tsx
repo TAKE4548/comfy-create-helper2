@@ -17,7 +17,7 @@ export interface WorkflowDiffReplaceModalProps {
   workflowId: number
   workflowName: string
   diffResult: DiffAnalyzeResponse | null
-  onConfirm: (customMappings: { master_id: number; node_id: string }[]) => Promise<void> | void
+  onConfirm: (customMappings: { master_id: number; node_id: string; variant_id?: number | null }[]) => Promise<void> | void
   isSubmitting?: boolean
 }
 
@@ -136,6 +136,7 @@ export function WorkflowDiffReplaceModal({
       .map((rm) => ({
         master_id: rm.master_id,
         node_id: rm.new_node_id as string,
+        ...(rm.variant_id != null ? { variant_id: rm.variant_id } : {}),
       }))
     onConfirm(customMappings)
   }

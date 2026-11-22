@@ -562,7 +562,7 @@ describe('AdaptiveWorkflowWiring Component', () => {
     ]))
   })
 
-  it('[REQ-423/AC-1] preserves input_name on node selection change and save', () => {
+  it('[REQ-438/AC-3] drops input_name on node selection change and preserves it only when node_id stays identical', () => {
     const onSave = vi.fn()
     const onChangeMappings = vi.fn()
     const activeStages = detectActiveStages(mockWorkflow.json_body, stageMasters, buildStageSelectorPatterns(mappingMasters))
@@ -573,7 +573,8 @@ describe('AdaptiveWorkflowWiring Component', () => {
     }
 
     const currentMappings: WiringMappingItem[] = [
-      { master_id: 102, node_id: '3', variant_id: 1003, input_name: 'noise_seed' },
+      { master_id: 101, node_id: '10', variant_id: 1001, input_name: 'sampler_name' },
+      { master_id: 102, node_id: '20', variant_id: 1003, input_name: 'noise_seed' },
     ]
 
     render(
@@ -590,19 +591,25 @@ describe('AdaptiveWorkflowWiring Component', () => {
     const mainGroup = document.querySelector('[data-stage-key="main"]') as HTMLElement
     const stepsSelect = within(mainGroup).getByRole('combobox', { name: 'Main Stage sampling → steps のノード' })
 
-    // Change node selection
-    fireEvent.change(stepsSelect, { target: { value: '10' } })
-
-    expect(onChangeMappings).toHaveBeenCalledWith(
+    // Re-selecting the same node preserves input_name
+    fireEvent.change(stepsSelect, { target: { value: '20' } })
+    expect(onChangeMappings).toHaveBeenLastCalledWith(
       expect.arrayContaining([
-        expect.objectContaining({
-          master_id: 102,
-          node_id: '10',
-          variant_id: 1003,
-          input_name: 'noise_seed',
-        }),
+        { master_id: 101, node_id: '10', variant_id: 1001, input_name: 'sampler_name' },
+        { master_id: 102, node_id: '20', variant_id: 1003, input_name: 'noise_seed' },
       ])
     )
+
+    // Changing to a different node omits stale input_name
+    fireEvent.change(stepsSelect, { target: { value: '10' } })
+    expect(onChangeMappings).toHaveBeenLastCalledWith(
+      expect.arrayContaining([
+        { master_id: 101, node_id: '10', variant_id: 1001, input_name: 'sampler_name' },
+        { master_id: 102, node_id: '10', variant_id: 1003 },
+      ])
+    )
+    const changedOnChange = onChangeMappings.mock.calls.at(-1)?.[0].find((m: WiringMappingItem) => m.master_id === 102)
+    expect(changedOnChange).not.toHaveProperty('input_name')
 
     // Save mappings
     fireEvent.click(screen.getByRole('button', { name: /対応付けを保存/ }))
@@ -610,12 +617,8 @@ describe('AdaptiveWorkflowWiring Component', () => {
     expect(onSave).toHaveBeenCalledTimes(1)
     expect(onSave.mock.calls[0][0]).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          master_id: 102,
-          node_id: '10',
-          variant_id: 1003,
-          input_name: 'noise_seed',
-        }),
+        { master_id: 101, node_id: '10', variant_id: 1001, input_name: 'sampler_name' },
+        { master_id: 102, node_id: '10', variant_id: 1003 },
       ])
     )
   })

@@ -181,4 +181,50 @@ describe('WorkflowDiffReplaceModal', () => {
       { master_id: 2, node_id: '99' },
     ])
   })
+
+  it('[REQ-438/AC-3] preserves variant_id and omits input_name when confirming after manual node reassignment', () => {
+    const handleClose = vi.fn()
+    const handleConfirm = vi.fn()
+
+    const diffResultWithVariant: DiffAnalyzeResponse = {
+      ...MOCK_DIFF_RESULT,
+      role_migrations: [
+        {
+          ...MOCK_DIFF_RESULT.role_migrations[0],
+          variant_id: 11,
+        },
+        {
+          ...MOCK_DIFF_RESULT.role_migrations[1],
+          variant_id: 22,
+        },
+      ],
+    }
+
+    render(
+      <WorkflowDiffReplaceModal
+        isOpen={true}
+        onClose={handleClose}
+        workflowId={10}
+        workflowName="Variant Preservation Test"
+        diffResult={diffResultWithVariant}
+        onConfirm={handleConfirm}
+      />
+    )
+
+    const selects = screen.getAllByRole('combobox')
+    fireEvent.change(selects[1], { target: { value: '99' } })
+
+    const confirmBtn = screen.getByRole('button', { name: /確定して置換を実行/i })
+    fireEvent.click(confirmBtn)
+
+    expect(handleConfirm).toHaveBeenCalledTimes(1)
+    const submitted = handleConfirm.mock.calls[0][0]
+    expect(submitted).toEqual([
+      { master_id: 1, node_id: '6', variant_id: 11 },
+      { master_id: 2, node_id: '99', variant_id: 22 },
+    ])
+    for (const item of submitted) {
+      expect(item).not.toHaveProperty('input_name')
+    }
+  })
 })

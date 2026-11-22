@@ -484,7 +484,7 @@ export function WorkflowConnectionSection({
   }
 
   const handleConfirmDiffReplace = async (
-    customMappings: { master_id: number; node_id: string }[]
+    customMappings: { master_id: number; node_id: string; variant_id?: number | null }[]
   ) => {
     if (!diffTargetWorkflow || !newWorkflowJson) return
     setIsReplacing(true)

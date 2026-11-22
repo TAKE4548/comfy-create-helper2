@@ -218,13 +218,13 @@ describe('useWorkflowManagement seed mappings', () => {
     queryClient.clear()
   })
 
-  it('[REQ-423/AC-2] preserves input_name across mapping updates when master changes', async () => {
+  it('[REQ-438/AC-3] drops input_name and variant_id when master changes and preserves them for unchanged master or other rows', async () => {
     const fetchStub = installFetchStub()
     const wfWithInputName: Workflow = {
       ...workflow,
       mappings: [
-        { ...mapping(1, 'Sampler_Steps', 'number'), input_name: 'steps' },
-        { ...mapping(2, 'Rough_Sampler_Seed', 'seed'), input_name: 'noise_seed' },
+        { ...mapping(1, 'Sampler_Steps', 'number'), variant_id: 11, input_name: 'steps' },
+        { ...mapping(2, 'Rough_Sampler_Seed', 'seed'), variant_id: 22, input_name: 'noise_seed' },
       ],
     }
     const originalFetch = fetchStub.getMockImplementation()!
@@ -239,13 +239,27 @@ describe('useWorkflowManagement seed mappings', () => {
       { wrapper },
     )
     await waitFor(() => expect(result.current.rawWorkflow?.mappings).toHaveLength(2))
+
+    // Same master update keeps variant_id and input_name
+    await act(async () => result.current.handleUpdateMapping(1, 1))
+    expect(fetchStub).toHaveBeenCalledWith('/api/workflows/7', expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({
+        mappings: [
+          { master_id: 1, node_id: 'node-1', variant_id: 11, input_name: 'steps' },
+          { master_id: 2, node_id: 'node-2', variant_id: 22, input_name: 'noise_seed' },
+        ],
+      }),
+    }))
+
+    // Master change drops both variant_id and input_name for the changed row
     await act(async () => result.current.handleUpdateMapping(1, 101))
     expect(fetchStub).toHaveBeenCalledWith('/api/workflows/7', expect.objectContaining({
       method: 'PUT',
       body: JSON.stringify({
         mappings: [
-          { master_id: 101, node_id: 'node-1', input_name: 'steps' },
-          { master_id: 2, node_id: 'node-2', input_name: 'noise_seed' },
+          { master_id: 101, node_id: 'node-1' },
+          { master_id: 2, node_id: 'node-2', variant_id: 22, input_name: 'noise_seed' },
         ],
       }),
     }))

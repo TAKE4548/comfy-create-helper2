@@ -122,11 +122,15 @@ export function UploadWorkflowModal({ initialName, workflowJson, onClose, onSave
       const rawMappings = getMappings(rows, [])
       const mappings = rawMappings.map((m) => {
         const match = scanResult?.matched.find(
-          (item) => (m.variant_id != null && item.variant_id === m.variant_id) || item.master_id === m.master_id
+          (item) =>
+            (m.variant_id != null
+              ? item.variant_id === m.variant_id
+              : (!item.variant_id && item.master_id === m.master_id))
+            && item.node_id === m.node_id
         )
         return {
           ...m,
-          input_name: match?.input_name || '',
+          input_name: match?.input_name || m.input_name || '',
         }
       })
       const data = {

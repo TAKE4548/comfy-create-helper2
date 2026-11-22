@@ -1153,17 +1153,18 @@ def test_req423_ac2_workflow_mappings_persist_and_roundtrip_input_name(client: T
     assert mappings[0]["node_id"] == "3"
     assert mappings[0]["input_name"] == "noise_seed"
 
-    # 3. PUT /api/workflows/{id} update input_name to "seed"
+    # 3. PUT /api/workflows/{id} update input_name to "seed" (consistent with json_body)
     put_res = client.put(
         f"/api/workflows/{wf_id}",
         json={
+            "json_body": {"3": {"class_type": "KSampler", "inputs": {"seed": 12345}}},
             "mappings": [
                 {
                     "master_id": master.id,
                     "node_id": "3",
                     "input_name": "seed",
                 }
-            ]
+            ],
         },
     )
     assert put_res.status_code == 200, put_res.text
@@ -1723,3 +1724,202 @@ def test_seed_skips_ref_image_when_role_used_by_other_master_variant(
     variants = db_session.query(models.MappingVariant).filter(models.MappingVariant.role == "ref_image").all()
     assert [(v.id, v.master_id) for v in variants] == [(squatter_id, other_id)]
     assert db_session.query(models.MappingMaster).filter(models.MappingMaster.base_key == "ref_image").count() == 0
+
+
+@getattr(pytest.mark, "REQ-438")
+@getattr(pytest.mark, "AC-2")
+def test_req438_ac2_normalizes_input_name_across_all_write_paths(
+    client: TestClient, db_session: Session
+) -> None:
+    """[REQ-438/AC-2] All workflow write paths normalize input_name via json_body and BindingRuleSet."""
+    stage_main = db_session.query(models.StageMaster).filter_by(key="main").one()
+
+    rs_seed = models.BindingRuleSet(name="req438-rs-seed")
+    rs_prompt = models.BindingRuleSet(name="req438-rs-prompt")
+    db_session.add_all([rs_seed, rs_prompt])
+    db_session.flush()
+
+    db_session.add_all([
+        models.BindingRuleEntry(rule_set_id=rs_seed.id, class_type="KSamplerAdvanced", param_name="noise_seed", priority=1),
+        models.BindingRuleEntry(rule_set_id=rs_seed.id, class_type="KSampler", param_name="seed", priority=2),
+        models.BindingRuleEntry(rule_set_id=rs_prompt.id, class_type="CLIPTextEncode", param_name="text", priority=1),
+    ])
+
+    master_seed = models.MappingMaster(
+        base_key="seed", name="Seed", role="seed", display_name="Seed", input_type="int", param_name="seed", sort_order=1
+    )
+    master_prompt = models.MappingMaster(
+        base_key="prompt", name="Prompt", role="prompt", display_name="Prompt", input_type="textarea", param_name="text", sort_order=2
+    )
+    db_session.add_all([master_seed, master_prompt])
+    db_session.flush()
+
+    var_seed = models.MappingVariant(
+        master_id=master_seed.id, stage_id=stage_main.id, role="seed", binding_rule_set_id=rs_seed.id, is_enabled=True, sort_order=1
+    )
+    var_prompt = models.MappingVariant(
+        master_id=master_prompt.id, stage_id=stage_main.id, role="prompt", binding_rule_set_id=rs_prompt.id, is_enabled=True, sort_order=1
+    )
+    db_session.add_all([var_seed, var_prompt])
+    db_session.commit()
+
+    # 1. POST /api/workflows:
+    # - empty/invalid input_name resolved via BindingRuleSet -> "noise_seed"
+    # - case-insensitive match against actual node_inputs key -> "Text"
+    # - unmatched node without inputs/node -> stripped requested_input_name
+    # - unmatched key with no rule match -> ""
+    post_res = client.post(
+        "/api/workflows",
+        json={
+            "name": "REQ-438 Normalization WF",
+            "json_body": {
+                "3": {"class_type": "KSamplerAdvanced", "inputs": {"noise_seed": 111}},
+                "6": {"class_type": "CLIPTextEncode", "inputs": {"Text": "hello"}},
+                "9": {"class_type": "UnknownNode", "inputs": {"other": 1}},
+            },
+            "mappings": [
+                {"master_id": master_seed.id, "variant_id": var_seed.id, "node_id": "3", "input_name": "wrong_seed"},
+                {"master_id": master_prompt.id, "variant_id": var_prompt.id, "node_id": "6", "input_name": " TEXT "},
+                {"master_id": master_seed.id, "variant_id": None, "node_id": "9", "input_name": "bogus"},
+                {"master_id": master_prompt.id, "variant_id": None, "node_id": "999", "input_name": " kept_raw "},
+            ],
+        },
+    )
+    assert post_res.status_code == 201, post_res.text
+    wf_id = post_res.json()["id"]
+
+    got1 = client.get(f"/api/workflows/{wf_id}").json()
+    by_node1 = {m["node_id"]: m["input_name"] for m in got1["mappings"]}
+    assert by_node1["3"] == "noise_seed"
+    assert by_node1["6"] == "Text"
+    assert by_node1["9"] == ""
+    assert by_node1["999"] == "kept_raw"
+
+    # 2. PUT /api/workflows/{id} with mappings provided (empty input_name normalized via rule)
+    put_mappings_res = client.put(
+        f"/api/workflows/{wf_id}",
+        json={
+            "mappings": [
+                {"master_id": master_seed.id, "variant_id": var_seed.id, "node_id": "3", "input_name": ""},
+                {"master_id": master_prompt.id, "variant_id": var_prompt.id, "node_id": "6", "input_name": ""},
+            ]
+        },
+    )
+    assert put_mappings_res.status_code == 200, put_mappings_res.text
+    got2 = client.get(f"/api/workflows/{wf_id}").json()
+    by_node2 = {m["node_id"]: m["input_name"] for m in got2["mappings"]}
+    assert by_node2 == {"3": "noise_seed", "6": "Text"}
+
+    # 3. PUT /api/workflows/{id} with json_body ONLY (mappings omitted -> existing mappings re-normalized)
+    put_json_only_res = client.put(
+        f"/api/workflows/{wf_id}",
+        json={
+            "json_body": {
+                "3": {"class_type": "KSampler", "inputs": {"seed": 222}},
+                "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "world"}},
+            }
+        },
+    )
+    assert put_json_only_res.status_code == 200, put_json_only_res.text
+    got3 = client.get(f"/api/workflows/{wf_id}").json()
+    by_node3 = {m["node_id"]: m["input_name"] for m in got3["mappings"]}
+    assert by_node3 == {"3": "seed", "6": "text"}
+
+    # 4. POST /api/workflows/{id}/copy normalizes mappings (even if DB row had stale input_name)
+    db_row = (
+        db_session.query(models.WorkflowMapping)
+        .filter_by(workflow_id=wf_id, node_id="3")
+        .one()
+    )
+    db_row.input_name = "stale_wrong_name"
+    db_session.commit()
+
+    copy_res = client.post(f"/api/workflows/{wf_id}/copy", json={"name": "REQ-438 Copied WF"})
+    assert copy_res.status_code == 201, copy_res.text
+    copy_id = copy_res.json()["id"]
+    got_copy = client.get(f"/api/workflows/{copy_id}").json()
+    by_node_copy = {m["node_id"]: m["input_name"] for m in got_copy["mappings"]}
+    assert by_node_copy == {"3": "seed", "6": "text"}
+
+    # 5. POST /api/workflows/{id}/rollback restores previous json_body and normalizes mappings
+    # Corrupt history mapping input_name slightly to prove rollback re-normalizes against restored json_body
+    hist = db_session.query(models.WorkflowHistory).filter_by(workflow_id=wf_id).first()
+    assert hist is not None
+    saved = json.loads(hist.mappings)
+    for item in saved:
+        item["input_name"] = ""
+    hist.mappings = json.dumps(saved)
+    db_session.commit()
+
+    rb_res = client.post(f"/api/workflows/{wf_id}/rollback")
+    assert rb_res.status_code == 200, rb_res.text
+    got_rb = client.get(f"/api/workflows/{wf_id}").json()
+    by_node_rb = {m["node_id"]: m["input_name"] for m in got_rb["mappings"]}
+    assert by_node_rb == {"3": "noise_seed", "6": "Text"}
+
+
+@getattr(pytest.mark, "REQ-438")
+@getattr(pytest.mark, "AC-2")
+@settings(max_examples=30, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(
+    class_type=st.sampled_from(["KSampler", "KSamplerAdvanced", "UnknownNode"]),
+    actual_key=st.sampled_from(["seed", "noise_seed", "SEED", "custom_input"]),
+    requested=st.sampled_from(["", "seed", "SEED", "noise_seed", "wrong_key", "  custom_input  "]),
+    use_variant=st.booleans(),
+)
+def test_req438_ac2_resolve_mapping_input_name_property(
+    db_session: Session,
+    class_type: str,
+    actual_key: str,
+    requested: str,
+    use_variant: bool,
+) -> None:
+    """[REQ-438/AC-2] Property test: resolved input_name when non-empty always exists in node.inputs keys."""
+    from app.services.workflow_input_resolver import load_variant_lookup, resolve_mapping_input_name
+
+    if not hasattr(db_session, "_req438_pbt_setup"):
+        stage_main = db_session.query(models.StageMaster).filter_by(key="main").one()
+        rs = models.BindingRuleSet(name="req438-pbt-rs")
+        db_session.add(rs)
+        db_session.flush()
+        db_session.add_all([
+            models.BindingRuleEntry(rule_set_id=rs.id, class_type="KSampler", param_name="seed", priority=1),
+            models.BindingRuleEntry(rule_set_id=rs.id, class_type="KSamplerAdvanced", param_name="noise_seed", priority=1),
+        ])
+        master = models.MappingMaster(
+            base_key="pbt_seed", name="PBT Seed", role="pbt_seed", display_name="PBT Seed", input_type="int", param_name="seed"
+        )
+        db_session.add(master)
+        db_session.flush()
+        variant = models.MappingVariant(
+            master_id=master.id, stage_id=stage_main.id, role="pbt_seed", binding_rule_set_id=rs.id, is_enabled=True, sort_order=1
+        )
+        db_session.add(variant)
+        db_session.commit()
+        db_session._req438_pbt_setup = (master.id, variant.id)  # type: ignore[attr-defined]
+
+    master_id, variant_id = db_session._req438_pbt_setup  # type: ignore[attr-defined]
+    variants_by_id, variants_by_master = load_variant_lookup(db_session)
+
+    json_body = {
+        "10": {
+            "class_type": class_type,
+            "inputs": {actual_key: 123},
+        }
+    }
+    resolved = resolve_mapping_input_name(
+        json_body=json_body,
+        node_id="10",
+        master_id=master_id,
+        variant_id=variant_id if use_variant else None,
+        requested_input_name=requested,
+        variants_by_id=variants_by_id,
+        variants_by_master=variants_by_master,
+    )
+    if resolved != "":
+        assert resolved == actual_key
+    req_stripped = requested.strip()
+    if req_stripped and req_stripped.lower() == actual_key.lower():
+        assert resolved == actual_key
+
+

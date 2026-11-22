@@ -5,7 +5,7 @@
 
 import type { Workflow, StageMaster } from '../api/types'
 import { parseSeedValue, SEED_MODES_KEY, seedSlotKey } from './seedModel'
-import { resolveSeedInputKey } from './seedInputResolver'
+import { collectSeedInputCandidates, resolveSeedInputKey } from './seedInputResolver'
 import { isRefImageToken } from './refImage'
 
 export interface WorkflowNode {
@@ -134,9 +134,7 @@ export function getInitialParams(workflow: Workflow, stages?: StageMaster[]): Re
         Object.assign(init, extractLoraStackParams(node, resolvedRole))
       } else if (m.input_type === 'seed') {
         const node = m.node_id ? wfJson[m.node_id] : null
-        const key = (typeof m.input_name === 'string' && m.input_name.trim().length > 0)
-          ? m.input_name.trim()
-          : resolveSeedInputKey(m, node?.inputs)
+        const key = resolveSeedInputKey(m, node?.inputs)
         const value = key ? node?.inputs?.[key] : undefined
         init[resolvedRole] = value !== undefined && !Array.isArray(value) ? String(value) : ''
       } else if (m.input_type === 'image') {
@@ -311,11 +309,9 @@ export function injectWorkflowParams(options: InjectWorkflowParamsOptions): Reco
     if (!m.role || !m.node_id || !node || !node.inputs) {
       throw new Error(`${label}: seed用workflow node/inputsがありません (node ${m.node_id || '(なし)'})`)
     }
-    const key = (typeof m.input_name === 'string' && m.input_name.trim().length > 0)
-      ? m.input_name.trim()
-      : resolveSeedInputKey(m, node.inputs)
+    const key = resolveSeedInputKey(m, node.inputs)
     if (!key) {
-      const candidates = [m.param_name, ...(m.fallback_param_names ?? [])].filter(Boolean).join(', ') || '(なし)'
+      const candidates = collectSeedInputCandidates(m).join(', ') || '(なし)'
       throw new Error(`${label}: seed入力を解決できません (node ${m.node_id}, 候補: ${candidates})`)
     }
     if (Array.isArray(node.inputs[key])) {
@@ -365,11 +361,12 @@ export function injectWorkflowParams(options: InjectWorkflowParamsOptions): Reco
       if (node) {
         if (!node.inputs) node.inputs = {}
         const inputs = node.inputs
+        const hasOwn = (k: string) => Object.prototype.hasOwnProperty.call(inputs, k) && inputs[k] !== undefined
         let seedKey: string
         const explicitKey = (typeof seedNode.input_name === 'string' && seedNode.input_name.trim().length > 0)
           ? seedNode.input_name.trim()
           : null
-        if (explicitKey) {
+        if (explicitKey && hasOwn(explicitKey)) {
           seedKey = explicitKey
         } else {
           const candidates = [
@@ -379,8 +376,8 @@ export function injectWorkflowParams(options: InjectWorkflowParamsOptions): Reco
             'seed',
             'value',
           ].filter(Boolean) as string[]
-          const matched = candidates.find((k) => inputs[k] !== undefined)
-          seedKey = matched ?? (seedNode.param_name || 'seed')
+          const matched = candidates.find(hasOwn)
+          seedKey = matched ?? (explicitKey || seedNode.param_name || 'seed')
         }
         inputs[seedKey] =
           seedOptions.seedMode === 'random'

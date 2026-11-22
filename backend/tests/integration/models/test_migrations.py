@@ -1384,6 +1384,99 @@ def test_step_037_skips_when_prerequisite_tables_missing(missing_case: str):
             assert rows == [(10, "Valid")]
 
 
+@pytest.mark.integration
+@getattr(pytest.mark, "REQ-438")
+@getattr(pytest.mark, "AC-4")
+def test_req438_ac4_step_038_repairs_invalid_input_names_idempotently(caplog):
+    """[REQ-438/AC-4] Step 038 repairs polluted workflow_mappings.input_name, clears unmatched invalid names, preserves missing-node rows, and is idempotent."""
+    import logging
 
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(bind=engine)
 
+    wf1_json = json.dumps({
+        "10": {"class_type": "SamplerCustom", "inputs": {"noise_seed": 759346278989710}},
+        "11": {"class_type": "UnknownSampler", "inputs": {"other": 1}},
+        "12": {"class_type": "CLIPTextEncode", "inputs": {"Text": "hello"}},
+        "13": {"class_type": "SamplerCustom", "inputs": {"noise_seed": 42}},
+        "14": {"class_type": "samplercustom", "inputs": {"Noise_Seed": 99}},
+    })
+
+    with Session(engine) as session:
+        grp = models.MappingGroupMaster(id=1, key="sampler", name="Sampler")
+        stg = models.StageMaster(id=1, key="main", name="Main", suffix="")
+        m1 = models.MappingMaster(
+            id=1, group_id=1, base_key="Sampler_Seed", name="Sampler_Seed_rules",
+            param_name="seed", input_type="int", role="Sampler_Seed",
+        )
+        m2 = models.MappingMaster(
+            id=2, group_id=1, base_key="Main_Positive_Prompt", name="Main_Positive_Prompt_rules",
+            param_name="text", input_type="textarea", role="Main_Positive_Prompt",
+        )
+        rs1 = models.BindingRuleSet(id=1, name="Sampler_Seed_rules")
+        rs2 = models.BindingRuleSet(id=2, name="Main_Positive_Prompt_rules")
+        session.add_all([grp, stg, m1, m2, rs1, rs2])
+        session.flush()
+
+        session.add_all([
+            models.BindingRuleEntry(rule_set_id=1, class_type="SamplerCustom", param_name="seed", priority=1),
+            models.BindingRuleEntry(rule_set_id=1, class_type="SamplerCustom", param_name="noise_seed", priority=2),
+            models.BindingRuleEntry(rule_set_id=1, class_type="KSampler", param_name="seed", priority=1),
+            models.BindingRuleEntry(rule_set_id=2, class_type="CLIPTextEncode", param_name="text", priority=1),
+            models.MappingVariant(id=1, master_id=1, stage_id=1, role="Sampler_Seed", binding_rule_set_id=1, is_enabled=True, sort_order=0),
+            models.MappingVariant(id=2, master_id=2, stage_id=1, role="Main_Positive_Prompt", binding_rule_set_id=2, is_enabled=True, sort_order=0),
+            models.Workflow(id=1, name="WF_SamplerCustom", json_body=wf1_json),
+            models.Workflow(id=2, name="WF_LegacyEmpty", json_body="{}"),
+        ])
+        session.flush()
+
+        session.add_all([
+            models.WorkflowMapping(id=1, workflow_id=1, master_id=1, variant_id=1, node_id="10", input_name="seed"),
+            models.WorkflowMapping(id=2, workflow_id=1, master_id=1, variant_id=1, node_id="11", input_name="seed"),
+            models.WorkflowMapping(id=3, workflow_id=2, master_id=1, variant_id=1, node_id="10", input_name="seed"),
+            models.WorkflowMapping(id=4, workflow_id=1, master_id=2, variant_id=2, node_id="12", input_name="text"),
+            models.WorkflowMapping(id=5, workflow_id=1, master_id=1, variant_id=1, node_id="13", input_name="noise_seed"),
+            models.WorkflowMapping(id=6, workflow_id=1, master_id=1, variant_id=1, node_id="14", input_name=""),
+            models.WorkflowMapping(id=7, workflow_id=1, master_id=1, variant_id=1, node_id="999", input_name="seed"),
+        ])
+        session.commit()
+
+    expected = [
+        (1, "noise_seed"),
+        (2, ""),
+        (3, "seed"),
+        (4, "Text"),
+        (5, "noise_seed"),
+        (6, "Noise_Seed"),
+        (7, "seed"),
+    ]
+
+    # First run
+    with caplog.at_level(logging.INFO, logger="app.migrations.steps"):
+        run_migrations(target_engine=engine)
+    assert "Migrated: Step 038 repaired 4 workflow_mappings input_name rows." in caplog.text
+
+    with engine.connect() as conn:
+        rows_after_first = conn.execute(sa.text(
+            "SELECT id, input_name FROM workflow_mappings ORDER BY id"
+        )).fetchall()
+        assert rows_after_first == expected
+
+    # Re-run step_038 directly: 0 rows updated
+    from app.migrations.steps import step_038_repair_workflow_mapping_input_names
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="app.migrations.steps"):
+        with engine.begin() as conn:
+            inspector = sa.inspect(conn)
+            step_038_repair_workflow_mapping_input_names(conn, inspector)
+    assert "Migrated: Step 038 repaired 0 workflow_mappings input_name rows." in caplog.text
+
+    # Re-run full run_migrations: final state remains identical (idempotent)
+    run_migrations(target_engine=engine)
+
+    with engine.connect() as conn:
+        rows_after_second = conn.execute(sa.text(
+            "SELECT id, input_name FROM workflow_mappings ORDER BY id"
+        )).fetchall()
+        assert rows_after_second == expected
 

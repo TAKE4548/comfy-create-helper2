@@ -27,6 +27,7 @@ class NodeCandidate(TypedDict):
 
 class RoleMigration(TypedDict):
     master_id: int
+    variant_id: Optional[int]
     role: str
     display_name: str
     old_node_id: str
@@ -342,12 +343,14 @@ def match_role(
     master_id: int = 0,
     role: str = "",
     display_name: str = "",
+    variant_id: Optional[int] = None,
 ) -> RoleMigration:
     """Match an individual old node / role to the new workflow and determine migration status."""
     old_topology = old_topologies.get(old_node_id)
     if not old_topology:
         return {
             "master_id": master_id,
+            "variant_id": variant_id,
             "role": role,
             "display_name": display_name,
             "old_node_id": old_node_id,
@@ -441,6 +444,7 @@ def match_role(
 
     return {
         "master_id": master_id,
+        "variant_id": variant_id,
         "role": role,
         "display_name": display_name,
         "old_node_id": old_node_id,
@@ -484,6 +488,8 @@ class WorkflowDiffEngine:
         results: list[RoleMigration] = []
         for role_item in roles:
             master_id = int(role_item.get("master_id") or role_item.get("id", 0))
+            raw_variant_id = role_item.get("variant_id")
+            variant_id = int(raw_variant_id) if raw_variant_id is not None else None
             role_name = str(role_item.get("role", ""))
             display_name = str(role_item.get("display_name", ""))
             old_node_id = str(role_item.get("node_id", ""))
@@ -495,6 +501,7 @@ class WorkflowDiffEngine:
                 master_id=master_id,
                 role=role_name,
                 display_name=display_name,
+                variant_id=variant_id,
             )
             results.append(migration)
 
@@ -554,6 +561,7 @@ def analyze_workflow_diff(
             master_id=m.master_id,
             role=role_name,
             display_name=display_name,
+            variant_id=getattr(m, "variant_id", None),
         )
         role_migrations.append(mig)
         if mig["new_node_id"]:

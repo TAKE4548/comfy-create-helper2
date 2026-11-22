@@ -380,6 +380,7 @@ export interface NodeCandidate {
 
 export interface RoleMigration {
   master_id: number
+  variant_id?: number | null
   role: string
   display_name: string
   old_node_id: string

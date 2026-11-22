@@ -137,6 +137,33 @@ describe('prepareSeedBatch', () => {
     expect(() => validateSeedBatch({ workflow: source, paramValues: values(['a', '1']), batchSize: 1 })).toThrow(/reference/i)
   })
 
+  it('[REQ-438/AC-1] resolves fallback noise_seed when input_name "seed" is absent on node, and rejects missing or wired input_name', () => {
+    const a: WorkflowMapping = {
+      ...mapping('a'),
+      input_name: 'seed',
+      fallback_param_names: ['noise_seed'],
+    }
+    const noiseOnly: Workflow = {
+      ...workflow(a),
+      json_body: { [a.node_id]: { inputs: { noise_seed: 123 } } },
+    }
+    const result = prepareSeedBatch({ workflow: noiseOnly, paramValues: values(['a', '10']), batchSize: 2 })
+    expect(result.map(item => item.seedsBySlot['master:1:variant:1'])).toEqual([10, 11])
+    expect('seed' in (noiseOnly.json_body[a.node_id] as { inputs: Record<string, unknown> }).inputs).toBe(false)
+
+    const missingInputs: Workflow = {
+      ...workflow(a),
+      json_body: { [a.node_id]: { inputs: { other: 1 } } },
+    }
+    expect(() => validateSeedBatch({ workflow: missingInputs, paramValues: values(['a', '10']), batchSize: 1 })).toThrow(/seed入力を解決できません/)
+
+    const wiredInputName: Workflow = {
+      ...workflow(a),
+      json_body: { [a.node_id]: { inputs: { seed: ['3', 0], noise_seed: 123 } } },
+    }
+    expect(() => validateSeedBatch({ workflow: wiredInputName, paramValues: values(['a', '10']), batchSize: 1 })).toThrow(/graph-reference/i)
+  })
+
   it('[REQ-350/AC-3] rejects seed sync cycles, mixed types, and duplicate parents', () => {
     const a = mapping('a'); const b = mapping('b', 'b', 2); const c = mapping('c', 'c', 3)
     const group = (master_role: string, slave_roles: string[]) => ({ id: 1, workflow_id: 1, name: 'sync', master_role, slave_roles, is_enabled: true, created_at: '' })

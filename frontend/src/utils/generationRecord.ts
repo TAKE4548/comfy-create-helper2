@@ -44,6 +44,8 @@ function capture(mapping: WorkflowMapping, injected: Record<string, unknown>, su
   const raw = (prompt ? injected : submitted)[mapping.node_id]
   const node = object(raw) ? raw : undefined
   const inputs = node && object(node.inputs) ? node.inputs : undefined
+  const hasOwn = (obj: Record<string, unknown> | undefined, k: string) =>
+    !!obj && Object.prototype.hasOwnProperty.call(obj, k) && obj[k] !== undefined
   const configuredKey = (typeof mapping.input_name === 'string' && mapping.input_name.trim().length > 0)
     ? mapping.input_name.trim()
     : null
@@ -51,7 +53,7 @@ function capture(mapping: WorkflowMapping, injected: Record<string, unknown>, su
   let key: string
   if (resolvedSeedKey) {
     key = resolvedSeedKey
-  } else if (configuredKey) {
+  } else if (configuredKey && hasOwn(inputs, configuredKey)) {
     key = configuredKey
   } else if (mapping.role === 'Sampler_Seed') {
     const candidates = [
@@ -61,14 +63,14 @@ function capture(mapping: WorkflowMapping, injected: Record<string, unknown>, su
       'seed',
       'value',
     ].filter(Boolean) as string[]
-    const matched = inputs ? candidates.find((k) => inputs[k] !== undefined) : undefined
-    key = matched ?? (mapping.param_name || 'seed')
-  } else if (inputs && mapping.param_name != null && inputs[mapping.param_name] !== undefined) {
+    const matched = candidates.find((k) => hasOwn(inputs, k))
+    key = matched ?? (configuredKey || mapping.param_name || 'seed')
+  } else if (mapping.param_name != null && hasOwn(inputs, mapping.param_name)) {
     key = mapping.param_name
-  } else if (inputs && inputs.value !== undefined) {
+  } else if (hasOwn(inputs, 'value')) {
     key = 'value'
   } else {
-    key = mapping.param_name || 'value'
+    key = configuredKey || mapping.param_name || 'value'
   }
   const value = mapping.input_type === 'lora_stack' ? inputs : mapping.input_type === 'seed' ? (resolvedSeedKey ? inputs?.[resolvedSeedKey] : undefined) : inputs?.[key]
   const recorded = prompt ? typeof value === 'string' : json(value)

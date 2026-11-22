@@ -110,7 +110,7 @@ export function AdaptiveWorkflowWiring({
         master_id: slot.masterId,
         node_id: newNodeId,
         ...(slot.variantId !== undefined ? { variant_id: slot.variantId } : {}),
-        ...(prev?.input_name ? { input_name: prev.input_name } : {}),
+        ...(prev?.node_id === newNodeId && prev?.input_name ? { input_name: prev.input_name } : {}),
       })
     }
     setMappingsMap(updatedMap)

@@ -745,6 +745,124 @@ describe('useMasterMappingRows', () => {
         input_name: 'noise_seed',
       })
     })
+
+    it('[REQ-438/AC-3] drops stale input_name from buildRows and getMappings when slot node_id changes', () => {
+      const scanResult: ScanResult = {
+        matched: [
+          {
+            master_id: 10,
+            variant_id: 101,
+            role: 'prompt',
+            node_id: '6',
+            node_title: 'CLIP Text Encode',
+            input_name: 'noise_seed',
+            status: 'ok',
+          },
+        ],
+        warnings: [],
+      }
+
+      const existingMappings = [
+        { master_id: 10, variant_id: 101, node_id: '6', input_name: 'old_seed' },
+      ]
+
+      const { result } = renderHook(() => useMasterMappingRows(mockMultiStageMasters, scanResult, { existingMappings }))
+      act(() => {
+        result.current.initFromScan(scanResult, existingMappings)
+      })
+      act(() => {
+        result.current.updateSlotNodeId('v_101', '7')
+      })
+
+      const { mainRows } = result.current.buildRows()
+      expect(mainRows[0].stageSlots?.[0].node_id).toBe('7')
+      expect(mainRows[0].stageSlots?.[0].input_name).toBeUndefined()
+
+      const mappings = result.current.getMappings(result.current.rows, [])
+      expect(mappings).toContainEqual({
+        master_id: 10,
+        variant_id: 101,
+        node_id: '7',
+      })
+      expect(mappings.find(m => m.variant_id === 101)?.input_name).toBeUndefined()
+    })
+
+    it('[REQ-438/AC-3] does not adopt scan input_name for unrendered disabled variant when node_id differs', () => {
+      const mastersWithDisabled: MappingMasterV2[] = [
+        {
+          ...mockMultiStageMasters[0],
+          default_enabled: false,
+        },
+      ]
+      const scanResult: ScanResult = {
+        matched: [
+          {
+            master_id: 10,
+            variant_id: 101,
+            role: 'prompt',
+            node_id: '6',
+            node_title: 'CLIP Text Encode',
+            input_name: 'noise_seed',
+            status: 'ok',
+          },
+        ],
+        warnings: [],
+      }
+      const existingMappings = [
+        { master_id: 10, variant_id: 101, node_id: '9' },
+      ]
+
+      const { result } = renderHook(() => useMasterMappingRows(mastersWithDisabled, scanResult, {
+        existingMappings,
+        mappingSlotStates: { 'v:101': false },
+      }))
+      act(() => {
+        result.current.initFromScan(scanResult, existingMappings)
+      })
+
+      const mappings = result.current.getMappings([], [])
+      expect(mappings).toEqual([
+        { master_id: 10, variant_id: 101, node_id: '9' },
+      ])
+    })
+
+    it('[REQ-438/AC-3] drops stale input_name in legacy single-slot master when node_id changes and keeps it when unchanged', () => {
+      const scanResult: ScanResult = {
+        matched: [
+          {
+            master_id: 2,
+            role: 'steps',
+            node_id: '10',
+            node_title: 'KSampler',
+            input_name: 'steps',
+            status: 'ok',
+          },
+        ],
+        warnings: [],
+      }
+      const existingMappings = [
+        { master_id: 1, node_id: '5', input_name: 'custom_text' },
+        { master_id: 2, node_id: '10', input_name: 'old_steps' },
+      ]
+
+      const { result } = renderHook(() => useMasterMappingRows(mockMasters, scanResult, { existingMappings }))
+      act(() => {
+        result.current.initFromScan(scanResult, existingMappings)
+      })
+      act(() => {
+        result.current.updateNodeId(2, '20')
+      })
+
+      const { rows } = result.current.buildRows()
+      const stepsRow = rows.find(r => r.master.id === 2)
+      const promptRow = rows.find(r => r.master.id === 1)
+      expect(stepsRow?.input_name).toBeUndefined()
+      expect(promptRow?.input_name).toBe('custom_text')
+
+      const mappings = result.current.getMappings(result.current.rows, [])
+      expect(mappings).toContainEqual({ master_id: 1, node_id: '5', input_name: 'custom_text' })
+      expect(mappings).toContainEqual({ master_id: 2, node_id: '20' })
+    })
   })
 })
 

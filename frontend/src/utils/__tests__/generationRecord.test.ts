@@ -130,6 +130,39 @@ describe('buildGenerationRecord', () => {
     })
   })
 
+  it('[REQ-438/AC-1] resolves fallback noise_seed when input_name "seed" is absent, rejects missing/inherited, and preserves wired input_name', () => {
+    const dedicated: WorkflowMapping = {
+      ...mapping(1, 'seed', 'Sampler_Seed'),
+      input_name: 'seed',
+      param_name: 'seed',
+      fallback_param_names: ['noise_seed'],
+    }
+    const noiseGraph = { '1': { class_type: 'SamplerCustom', inputs: { noise_seed: 123 } } }
+    const recDedicated = buildGenerationRecord(workflow([dedicated]), noiseGraph, noiseGraph, {})
+    expect(recDedicated.parameters[0]).toMatchObject({ recorded: true, value: 123, status: 'submitted', value_kind: 'literal' })
+
+    const legacy: WorkflowMapping = {
+      ...mapping(2, 'int', 'Sampler_Seed'),
+      node_id: '1',
+      input_name: 'seed',
+      param_name: 'seed',
+    }
+    const recLegacy = buildGenerationRecord(workflow([legacy]), noiseGraph, noiseGraph, {})
+    expect(recLegacy.parameters[0]).toMatchObject({ recorded: true, value: 123, status: 'submitted', value_kind: 'literal' })
+
+    const missingGraph = { '1': { class_type: 'SamplerCustom', inputs: { other: 1 } } }
+    const recMissing = buildGenerationRecord(workflow([dedicated]), missingGraph, missingGraph, {})
+    expect(recMissing.parameters[0]).toMatchObject({ recorded: false, value: null, status: 'missing' })
+
+    const inheritedGraph = { '1': { class_type: 'SamplerCustom', inputs: Object.create({ seed: 99 }) } }
+    const recInherited = buildGenerationRecord(workflow([dedicated]), inheritedGraph, inheritedGraph, {})
+    expect(recInherited.parameters[0]).toMatchObject({ recorded: false, value: null, status: 'missing' })
+
+    const wiredGraph = { '1': { class_type: 'SamplerCustom', inputs: { seed: ['3', 0], noise_seed: 123 } } }
+    const recWired = buildGenerationRecord(workflow([dedicated]), wiredGraph, wiredGraph, {})
+    expect(recWired.parameters[0]).toMatchObject({ recorded: true, value: ['3', 0], value_kind: 'graph-reference', status: 'submitted' })
+  })
+
   it('[REQ-425/AC-8] records only enabled chip values in prompt_template metadata and strips disabled chips', () => {
     const templateStructure: PromptTemplateStructure = {
       sections: [

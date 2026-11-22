@@ -171,11 +171,23 @@ export function useWorkflowManagement({
 
   const handleUpdateMapping = async (mappingId: number, newMasterId: number) => {
     if (!rawWorkflow || !selectedWorkflowId) return
-    const updatedMappings = rawWorkflow.mappings.map((m) =>
-      m.id === mappingId
-        ? { master_id: newMasterId, node_id: m.node_id, ...(m.variant_id != null ? { variant_id: m.variant_id } : {}), ...(m.input_name ? { input_name: m.input_name } : {}) }
-        : { master_id: m.master_id, node_id: m.node_id, ...(m.variant_id != null ? { variant_id: m.variant_id } : {}), ...(m.input_name ? { input_name: m.input_name } : {}) }
-    )
+    const updatedMappings = rawWorkflow.mappings.map((m) => {
+      if (m.id === mappingId) {
+        const isSameMaster = newMasterId === m.master_id
+        return {
+          master_id: newMasterId,
+          node_id: m.node_id,
+          ...(isSameMaster && m.variant_id != null ? { variant_id: m.variant_id } : {}),
+          ...(isSameMaster && m.input_name ? { input_name: m.input_name } : {}),
+        }
+      }
+      return {
+        master_id: m.master_id,
+        node_id: m.node_id,
+        ...(m.variant_id != null ? { variant_id: m.variant_id } : {}),
+        ...(m.input_name ? { input_name: m.input_name } : {}),
+      }
+    })
     await updateWorkflowMutation.mutateAsync({ workflowId: selectedWorkflowId, mappings: updatedMappings })
   }
 

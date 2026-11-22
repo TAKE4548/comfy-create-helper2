@@ -216,3 +216,81 @@ def test_rollback_no_history_error(client_and_session):
     resp = client.post(f"/api/workflows/{wf.id}/rollback")
     assert resp.status_code == 400
     assert "No rollback history available" in resp.json()["detail"]
+
+
+@getattr(pytest.mark, "REQ-438")
+@getattr(pytest.mark, "AC-3")
+def test_req438_ac3_diff_analyze_propagates_variant_id(client_and_session, base_workflow_data):
+    """[REQ-438/AC-3] diff-analyze propagates variant_id on RoleMigration entries."""
+    client, db = client_and_session
+
+    stage = models.StageMaster(key="main", name="Main", sort_order=1)
+    rs = models.BindingRuleSet(name="req438-diff-rs")
+    db.add_all([stage, rs])
+    db.flush()
+
+    master_pos = models.MappingMaster(
+        role="positive", param_name="text", input_type="textarea", display_name="Positive"
+    )
+    master_ckpt = models.MappingMaster(
+        role="checkpoint", param_name="ckpt_name", input_type="combo", display_name="Checkpoint"
+    )
+    db.add_all([master_pos, master_ckpt])
+    db.flush()
+
+    variant_pos = models.MappingVariant(
+        master_id=master_pos.id,
+        stage_id=stage.id,
+        role="positive",
+        binding_rule_set_id=rs.id,
+        is_enabled=True,
+        sort_order=1,
+    )
+    db.add(variant_pos)
+    db.flush()
+
+    wf = models.Workflow(
+        name="REQ-438 Diff Variant WF",
+        json_body=json.dumps(base_workflow_data),
+    )
+    db.add(wf)
+    db.flush()
+
+    db.add_all([
+        models.WorkflowMapping(
+            workflow_id=wf.id,
+            master_id=master_pos.id,
+            variant_id=variant_pos.id,
+            node_id="6",
+            input_name="text",
+        ),
+        models.WorkflowMapping(
+            workflow_id=wf.id,
+            master_id=master_ckpt.id,
+            variant_id=None,
+            node_id="4",
+            input_name="ckpt_name",
+        ),
+    ])
+    db.commit()
+
+    new_wf_data = dict(base_workflow_data)
+    node_6 = new_wf_data.pop("6")
+    new_wf_data["60"] = node_6
+    new_wf_data["3"] = {
+        "class_type": "KSampler",
+        "inputs": {"model": ["4", 0], "positive": ["60", 0]},
+        "_meta": {"title": "KSampler"},
+    }
+
+    resp = client.post(
+        f"/api/workflows/{wf.id}/diff-analyze",
+        json={"new_json_body": new_wf_data},
+    )
+    assert resp.status_code == 200, resp.text
+    migrations = {m["old_node_id"]: m for m in resp.json()["role_migrations"]}
+    assert migrations["6"]["variant_id"] == variant_pos.id
+    assert migrations["6"]["new_node_id"] == "60"
+    assert migrations["4"]["variant_id"] is None
+    assert migrations["4"]["new_node_id"] == "4"
+

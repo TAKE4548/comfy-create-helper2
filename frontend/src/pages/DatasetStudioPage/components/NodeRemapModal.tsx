@@ -136,21 +136,22 @@ export function NodeRemapModal({ workflow, onClose, onSaved, isOpen = true }: No
       let negHandled = false
 
       for (const m of existingMappings) {
-        const extra = {
-          ...(m.variant_id != null ? { variant_id: m.variant_id } : {}),
-          ...(m.input_name ? { input_name: m.input_name } : {}),
-        }
+        let nextNodeId = m.node_id
         if (positiveMapping && m.master_id === positiveMapping.master_id) {
-          updatedMappingsList.push({ master_id: m.master_id, node_id: selectedPositiveNodeId, ...extra })
+          nextNodeId = selectedPositiveNodeId
           posHandled = true
         } else if (negativeMapping && m.master_id === negativeMapping.master_id) {
-          updatedMappingsList.push({ master_id: m.master_id, node_id: selectedNegativeNodeId, ...extra })
+          nextNodeId = selectedNegativeNodeId
           negHandled = true
         } else if (selectedNodeIds[m.master_id] !== undefined) {
-          updatedMappingsList.push({ master_id: m.master_id, node_id: selectedNodeIds[m.master_id], ...extra })
-        } else {
-          updatedMappingsList.push({ master_id: m.master_id, node_id: m.node_id, ...extra })
+          nextNodeId = selectedNodeIds[m.master_id]
         }
+        updatedMappingsList.push({
+          master_id: m.master_id,
+          node_id: nextNodeId,
+          ...(m.variant_id != null ? { variant_id: m.variant_id } : {}),
+          ...(nextNodeId === m.node_id && m.input_name ? { input_name: m.input_name } : {}),
+        })
       }
 
       if (!posHandled) {
@@ -160,7 +161,7 @@ export function NodeRemapModal({ workflow, onClose, onSaved, isOpen = true }: No
             master_id: posMasterId,
             node_id: selectedPositiveNodeId,
             ...(positiveMapping?.variant_id != null ? { variant_id: positiveMapping.variant_id } : {}),
-            ...(positiveMapping?.input_name ? { input_name: positiveMapping.input_name } : {}),
+            ...(positiveMapping?.node_id === selectedPositiveNodeId && positiveMapping?.input_name ? { input_name: positiveMapping.input_name } : {}),
           })
         }
       }
@@ -171,7 +172,7 @@ export function NodeRemapModal({ workflow, onClose, onSaved, isOpen = true }: No
             master_id: negMasterId,
             node_id: selectedNegativeNodeId,
             ...(negativeMapping?.variant_id != null ? { variant_id: negativeMapping.variant_id } : {}),
-            ...(negativeMapping?.input_name ? { input_name: negativeMapping.input_name } : {}),
+            ...(negativeMapping?.node_id === selectedNegativeNodeId && negativeMapping?.input_name ? { input_name: negativeMapping.input_name } : {}),
           })
         }
       }

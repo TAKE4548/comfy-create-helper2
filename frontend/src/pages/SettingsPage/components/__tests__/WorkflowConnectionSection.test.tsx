@@ -26,7 +26,12 @@ vi.mock('../../../../components/WorkflowManageModal', () => ({
   WorkflowManageModal: ({ mode, onSubmit }: any) => <button onClick={() => onSubmit('Renamed')}>{mode}-submit</button>,
 }))
 vi.mock('../../../../components/WorkflowDiffReplaceModal', () => ({
-  WorkflowDiffReplaceModal: ({ onConfirm }: any) => <button onClick={() => onConfirm([{ master_id: 1, node_id: '2' }])}>confirm-diff</button>,
+  WorkflowDiffReplaceModal: ({ onConfirm }: any) => (
+    <>
+      <button onClick={() => onConfirm([{ master_id: 1, node_id: '2' }])}>confirm-diff</button>
+      <button onClick={() => onConfirm([{ master_id: 1, node_id: '2', variant_id: 15 }])}>confirm-diff-variant</button>
+    </>
+  ),
 }))
 vi.mock('../../../../components/PresetManagerPanel', () => ({ PresetManagerPanel: () => <div>Preset manager</div> }))
 vi.mock('../../../../components/SettingsComponents', () => ({
@@ -149,6 +154,23 @@ describe('WorkflowConnectionSection groups', () => {
     clickMenuItem('ロールバック')
     await waitFor(() => expect(api.workflowsApi.rollback).toHaveBeenCalledWith(1))
     confirm.mockRestore()
+  })
+
+  it('[REQ-438/AC-3] forwards variant_id-equipped mappings from smart replace modal to workflowsApi.update', async () => {
+    const { container } = renderSection({ group: 'workflows', isExpandedLongPress: false, isExpandedConnections: false })
+    await screen.findByText('Example workflow')
+
+    openRowMenu()
+    clickMenuItem('スマート置換')
+    const file = new File(['{"nodes":{}}'], 'workflow.json', { type: 'application/json' })
+    Object.defineProperty(file, 'text', { value: async () => '{"nodes":{}}' })
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } })
+    await waitFor(() => expect(api.workflowsApi.diffAnalyze).toHaveBeenCalledWith(1, { nodes: {} }))
+    fireEvent.click(await screen.findByText('confirm-diff-variant'))
+    await waitFor(() => expect(api.workflowsApi.update).toHaveBeenCalledWith(1, {
+      json_body: { nodes: {} },
+      mappings: [{ master_id: 1, node_id: '2', variant_id: 15 }],
+    }))
   })
 
   it('persists long-press controls with the existing local storage keys', () => {

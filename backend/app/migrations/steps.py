@@ -1,6 +1,6 @@
 import json
 import logging
-from typing import Callable, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection
 from sqlalchemy.engine.reflection import Inspector
@@ -1463,6 +1463,149 @@ def step_037_cleanup_orphaned_workflow_preset_values(conn: Connection, inspector
     logger.info(f"Migrated: Step 037 cleaned up {deleted_count} orphaned workflow_preset_values rows.")
 
 
+def _resolve_rule_input_name(
+    node_class_type: str,
+    input_keys_map: Dict[str, str],
+    candidate_rule_set_ids: List[int],
+    rules_by_set: Dict[int, List[Tuple[str, str]]],
+) -> Optional[str]:
+    """Resolve the highest-priority input key present in node inputs from candidate rule sets."""
+    if not node_class_type:
+        return None
+    for rs_id in candidate_rule_set_ids:
+        for entry_class_type, entry_param_name in rules_by_set.get(rs_id, ()):
+            if entry_class_type != node_class_type:
+                continue
+            if entry_param_name and entry_param_name in input_keys_map:
+                return input_keys_map[entry_param_name]
+    return None
+
+
+def step_038_repair_workflow_mapping_input_names(conn: Connection, inspector: Inspector) -> None:
+    """Repair polluted workflow_mappings.input_name values using actual workflow node inputs and binding rules."""
+    if hasattr(inspector, "clear_cache"):
+        inspector.clear_cache()
+
+    table_names = set(inspector.get_table_names())
+    required_tables = {
+        "workflows",
+        "workflow_mappings",
+        "mapping_variants",
+        "binding_rule_sets",
+        "binding_rule_entries",
+    }
+    if not required_tables.issubset(table_names):
+        return
+
+    wm_cols = {c["name"] for c in inspector.get_columns("workflow_mappings")}
+    mv_cols = {c["name"] for c in inspector.get_columns("mapping_variants")}
+    if "input_name" not in wm_cols or "variant_id" not in wm_cols or "binding_rule_set_id" not in mv_cols:
+        return
+
+    workflows_json: Dict[int, Dict[str, Any]] = {}
+    wf_rows = conn.execute(sa.text("SELECT id, json_body FROM workflows")).fetchall()
+    for wf_id, json_body in wf_rows:
+        if wf_id is None or not json_body:
+            continue
+        try:
+            parsed = json.loads(json_body)
+        except Exception:
+            continue
+        if isinstance(parsed, dict):
+            workflows_json[int(wf_id)] = parsed
+
+    entry_rows = conn.execute(sa.text("""
+        SELECT rule_set_id, class_type, param_name, priority
+        FROM binding_rule_entries
+        ORDER BY priority ASC, id ASC
+    """)).fetchall()
+    rules_by_set: Dict[int, List[Tuple[str, str]]] = {}
+    for rule_set_id, class_type, param_name, _priority in entry_rows:
+        if rule_set_id is None:
+            continue
+        ct_norm = str(class_type or "").strip().lower()
+        param_norm = str(param_name or "").strip().lower()
+        if not ct_norm or not param_norm:
+            continue
+        rules_by_set.setdefault(int(rule_set_id), []).append((ct_norm, param_norm))
+
+    variant_rows = conn.execute(sa.text("""
+        SELECT id, master_id, binding_rule_set_id
+        FROM mapping_variants
+        ORDER BY is_enabled DESC, sort_order ASC, id ASC
+    """)).fetchall()
+    variant_to_rule_set: Dict[int, Optional[int]] = {}
+    master_to_rule_sets: Dict[int, List[int]] = {}
+    for v_id, m_id, rs_id in variant_rows:
+        if v_id is None:
+            continue
+        v_id_int = int(v_id)
+        rs_id_int = int(rs_id) if rs_id is not None else None
+        variant_to_rule_set[v_id_int] = rs_id_int
+        if m_id is not None and rs_id_int is not None:
+            rs_list = master_to_rule_sets.setdefault(int(m_id), [])
+            if rs_id_int not in rs_list:
+                rs_list.append(rs_id_int)
+
+    wm_rows = conn.execute(sa.text("""
+        SELECT id, workflow_id, master_id, variant_id, node_id, input_name
+        FROM workflow_mappings
+    """)).fetchall()
+
+    repaired_count = 0
+    for wm_id, wf_id, wm_m_id, wm_v_id, node_id, curr_inp in wm_rows:
+        wf_json = workflows_json.get(int(wf_id)) if wf_id is not None else None
+        if wf_json is None:
+            continue
+
+        node_data = wf_json.get(str(node_id))
+        if not isinstance(node_data, dict):
+            continue
+
+        node_inputs = node_data.get("inputs")
+        if not isinstance(node_inputs, dict):
+            continue
+
+        input_keys_map = {str(k).strip().lower(): str(k) for k in node_inputs.keys()}
+        curr_str = "" if curr_inp is None else str(curr_inp)
+        curr_clean = curr_str.strip()
+
+        target_input_name: Optional[str] = None
+        if curr_clean:
+            if curr_clean in node_inputs:
+                target_input_name = curr_clean
+            elif curr_clean.lower() in input_keys_map:
+                target_input_name = input_keys_map[curr_clean.lower()]
+
+        if target_input_name is None:
+            node_class_type = str(node_data.get("class_type") or "").strip().lower()
+            if wm_v_id is not None and int(wm_v_id) != 0:
+                rs_id = variant_to_rule_set.get(int(wm_v_id))
+                candidate_rs_ids = [rs_id] if rs_id is not None else []
+            else:
+                candidate_rs_ids = (
+                    master_to_rule_sets.get(int(wm_m_id), [])
+                    if wm_m_id is not None
+                    else []
+                )
+            resolved = _resolve_rule_input_name(
+                node_class_type=node_class_type,
+                input_keys_map=input_keys_map,
+                candidate_rule_set_ids=candidate_rs_ids,
+                rules_by_set=rules_by_set,
+            )
+            target_input_name = resolved if resolved is not None else ""
+
+        if curr_inp != target_input_name:
+            conn.execute(
+                sa.text("UPDATE workflow_mappings SET input_name = :inp WHERE id = :id"),
+                {"inp": target_input_name, "id": wm_id},
+            )
+            repaired_count += 1
+
+    logger.info(f"Migrated: Step 038 repaired {repaired_count} workflow_mappings input_name rows.")
+
+
 ALL_MIGRATION_STEPS: List[MigrationStep] = [
     MigrationStep("001", "workflows_columns", step_001_workflows_columns),
     MigrationStep("002", "snapshot_loras_and_tag_sets_roles", step_002_snapshot_loras_and_tag_sets_roles),
@@ -1489,6 +1632,7 @@ ALL_MIGRATION_STEPS: List[MigrationStep] = [
     MigrationStep("035", "variant_id_references", step_035_variant_id_references),
     MigrationStep("036", "prompt_structure_templates", step_036_prompt_structure_templates),
     MigrationStep("037", "cleanup_orphaned_workflow_preset_values", step_037_cleanup_orphaned_workflow_preset_values),
+    MigrationStep("038", "repair_workflow_mapping_input_names", step_038_repair_workflow_mapping_input_names),
 ]
 
 

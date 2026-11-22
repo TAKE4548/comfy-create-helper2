@@ -459,6 +459,57 @@ describe('WorkflowModalMultiStage', () => {
         })
       })
     })
+
+    it('[REQ-438/AC-3] does not reuse another variant input_name or old input_name after node_id edit', async () => {
+      vi.mocked(workflowsApi.scan).mockResolvedValueOnce({
+        matched: [
+          {
+            master_id: 1,
+            variant_id: 101,
+            role: 'steps',
+            node_id: '10',
+            node_title: 'KSampler Main',
+            input_name: 'steps_main',
+            status: 'ok',
+          },
+          {
+            master_id: 1,
+            variant_id: 102,
+            role: 'steps_rough',
+            node_id: '20',
+            node_title: 'KSampler Rough',
+            status: 'ok',
+          },
+        ],
+        warnings: [],
+      })
+      vi.mocked(workflowsApi.create).mockResolvedValue({ id: 103, name: 'No Stale Input Name' })
+
+      renderWithClient(
+        <UploadWorkflowModal
+          initialName="No Stale Input Name"
+          workflowJson={mockWorkflowJson}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      )
+
+      const inputs = await screen.findAllByRole('textbox', { name: 'ノードID' })
+      fireEvent.change(inputs[0], { target: { value: '99' } })
+      fireEvent.click(screen.getByRole('button', { name: /登録/i }))
+
+      await waitFor(() => {
+        expect(workflowsApi.create).toHaveBeenCalledWith({
+          name: 'No Stale Input Name',
+          json_body: mockWorkflowJson,
+          mappings: [
+            { master_id: 1, variant_id: 101, node_id: '99', input_name: '' },
+            { master_id: 1, variant_id: 102, node_id: '20', input_name: '' },
+          ],
+          mapping_slot_states: { 'v:101': true, 'v:102': true },
+        })
+      })
+    })
   })
 
   describe('RescanModal multi-stage slots', () => {
@@ -801,6 +852,73 @@ describe('WorkflowModalMultiStage', () => {
         expect(workflowsApi.update).toHaveBeenCalledWith(1, expect.objectContaining({
           mappings: [
             { master_id: 1, variant_id: 101, node_id: '10', input_name: 'noise_seed' },
+            { master_id: 1, variant_id: 102, node_id: '20', input_name: 'old_seed' },
+          ],
+        }))
+      })
+    })
+
+    it('[REQ-438/AC-3] RescanModal drops stale input_name when node_id is changed while preserving unchanged row input_name', async () => {
+      vi.mocked(workflowsApi.update).mockResolvedValue({ id: 1 } as any)
+      const onSaved = vi.fn()
+      const onClose = vi.fn()
+
+      const scanResultWithInputName: ScanResult = {
+        matched: [
+          {
+            master_id: 1,
+            variant_id: 101,
+            role: 'steps',
+            node_id: '10',
+            node_title: 'KSampler Main',
+            input_name: 'steps_main',
+            status: 'ok',
+          },
+          {
+            master_id: 1,
+            variant_id: 102,
+            role: 'steps_rough',
+            node_id: '20',
+            node_title: 'KSampler Rough',
+            status: 'ok',
+          },
+        ],
+        warnings: [],
+      }
+      vi.mocked(workflowsApi.scan).mockResolvedValueOnce(scanResultWithInputName)
+      vi.mocked(workflowsApi.get).mockResolvedValue({
+        id: 1,
+        name: 'Workflow',
+        json_body: mockWorkflowJson,
+        mappings: [
+          { id: 10, workflow_id: 1, master_id: 1, variant_id: 101, node_id: '10', input_name: 'old_steps' },
+          { id: 11, workflow_id: 1, master_id: 1, variant_id: 102, node_id: '20', input_name: 'old_seed' },
+        ] as any,
+        mapping_slot_states: {},
+        created_at: '',
+      })
+
+      renderWithClient(
+        <RescanModal
+          workflowId={1}
+          workflowJson={mockWorkflowJson}
+          existingMappings={[
+            { master_id: 1, variant_id: 101, node_id: '10', input_name: 'old_steps' },
+            { master_id: 1, variant_id: 102, node_id: '20', input_name: 'old_seed' },
+          ]}
+          onClose={onClose}
+          onSaved={onSaved}
+        />
+      )
+
+      const inputs = await screen.findAllByRole('textbox', { name: 'ノードID' })
+      fireEvent.change(inputs[0], { target: { value: '99' } })
+      fireEvent.click(screen.getByRole('button', { name: /適用・保存/i }))
+
+      await waitFor(() => {
+        expect(workflowsApi.update).toHaveBeenCalledWith(1, expect.objectContaining({
+          mappings: [
+            { master_id: 1, variant_id: 101, node_id: '99' },
             { master_id: 1, variant_id: 102, node_id: '20', input_name: 'old_seed' },
           ],
         }))

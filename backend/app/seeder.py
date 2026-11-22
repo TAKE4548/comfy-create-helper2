@@ -233,9 +233,17 @@ def _seed_categories(db) -> None:
 
 def _apply_workflow_1_corrections(db) -> None:
     """Apply one-time mapping corrections for workflow ID=1."""
+    from app.services.workflow_input_resolver import load_variant_lookup, resolve_mapping_input_name
+
     workflow = db.query(models.Workflow).filter(models.Workflow.id == 1).first()
     if not workflow:
         return
+    try:
+        wf_json_body = json.loads(workflow.json_body) if workflow.json_body else {}
+    except Exception:
+        wf_json_body = {}
+    variants_by_id, variants_by_master = load_variant_lookup(db)
+
     for node_id, role in WORKFLOW_1_MAPPING_CORRECTIONS.items():
         master = db.query(models.MappingMaster).filter(
             (models.MappingMaster.role == role) | (models.MappingMaster.base_key == role)
@@ -257,16 +265,33 @@ def _apply_workflow_1_corrections(db) -> None:
                 mapping.master_id = master.id
                 if variant_id:
                     mapping.variant_id = variant_id
-                if not mapping.input_name:
-                    mapping.input_name = first_input
+                resolved = resolve_mapping_input_name(
+                    wf_json_body,
+                    node_id,
+                    master.id,
+                    mapping.variant_id,
+                    mapping.input_name,
+                    variants_by_id,
+                    variants_by_master,
+                )
+                mapping.input_name = resolved or first_input
                 logger.info(f"Updated mapping for node {node_id} to {role} (master_id: {master.id}, variant_id: {variant_id})")
         else:
+            resolved = resolve_mapping_input_name(
+                wf_json_body,
+                node_id,
+                master.id,
+                variant_id,
+                None,
+                variants_by_id,
+                variants_by_master,
+            )
             db.add(models.WorkflowMapping(
                 workflow_id=1,
                 master_id=master.id,
                 variant_id=variant_id,
                 node_id=node_id,
-                input_name=first_input,
+                input_name=resolved or first_input,
             ))
             logger.info(f"Created mapping for node {node_id} to {role} (master_id: {master.id}, variant_id: {variant_id})")
 
