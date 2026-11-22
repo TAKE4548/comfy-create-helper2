@@ -63,9 +63,58 @@ vi.mock('../../../hooks/useComfyWebSocket', () => ({
   useComfyWebSocket: () => ({ status: 'connected' }),
 }))
 
-vi.mock('../components/BaseModelSection', () => ({
-  BaseModelSection: () => <div data-testid="base-model-section">BaseModelSection</div>,
+const baseModelControl = vi.hoisted(() => ({ real: false }))
+const sharedDomainMocks = vi.hoisted(() => ({
+  mappingMastersApi: {
+    list: vi.fn().mockResolvedValue([]),
+    get: vi.fn().mockResolvedValue({}),
+    getUsages: vi.fn().mockResolvedValue([]),
+    create: vi.fn().mockResolvedValue({}),
+    update: vi.fn().mockResolvedValue({}),
+    atomicSave: vi.fn().mockResolvedValue({}),
+    delete: vi.fn().mockResolvedValue({}),
+    reorder: vi.fn().mockResolvedValue([]),
+  },
+  paramTypeMastersApi: {
+    list: vi.fn().mockResolvedValue([]),
+    create: vi.fn().mockResolvedValue({}),
+    update: vi.fn().mockResolvedValue({}),
+    delete: vi.fn().mockResolvedValue({}),
+  },
+  bindingRulesApi: {
+    list: vi.fn().mockResolvedValue([]),
+  },
+  nodeSelectorsApi: {
+    list: vi.fn().mockResolvedValue([]),
+  },
 }))
+
+vi.mock('../../../api/domains/mappingMasters', () => ({
+  mappingMastersApi: sharedDomainMocks.mappingMastersApi,
+}))
+
+vi.mock('../../../api/domains/bindingRules', () => ({
+  bindingRulesApi: sharedDomainMocks.bindingRulesApi,
+}))
+
+vi.mock('../../../api/domains/nodeSelectors', () => ({
+  nodeSelectorsApi: sharedDomainMocks.nodeSelectorsApi,
+}))
+
+vi.mock('../../../api/domains/workflows', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../api/domains/workflows')>()
+  return {
+    ...actual,
+    paramTypeMastersApi: sharedDomainMocks.paramTypeMastersApi,
+  }
+})
+
+vi.mock('../components/BaseModelSection', async () => {
+  const actual = await vi.importActual<typeof import('../components/BaseModelSection')>('../components/BaseModelSection')
+  return {
+    BaseModelSection: () => (baseModelControl.real ? <actual.BaseModelSection /> : <div data-testid="base-model-section">BaseModelSection</div>),
+  }
+})
 
 vi.mock('../../../api/client', () => ({
   llmPromptsApi: {
@@ -82,14 +131,7 @@ vi.mock('../../../api/client', () => ({
     getVram: vi.fn().mockResolvedValue({ vram_min_free_gb: 4, vram_guard_enabled: true, vram_free_gb: 2, vram_total_gb: 12 }),
     updateVram: vi.fn().mockResolvedValue({}),
   },
-  mappingMastersApi: {
-    list: vi.fn().mockResolvedValue([]),
-    getUsages: vi.fn().mockResolvedValue({ usages: [] }),
-    create: vi.fn().mockResolvedValue({}),
-    update: vi.fn().mockResolvedValue({}),
-    delete: vi.fn().mockResolvedValue({}),
-    reorder: vi.fn().mockResolvedValue([]),
-  },
+  mappingMastersApi: sharedDomainMocks.mappingMastersApi,
   workflowsApi: {
     list: vi.fn().mockResolvedValue([]),
     get: vi.fn().mockResolvedValue({ mappings: [] }),
@@ -118,12 +160,7 @@ vi.mock('../../../api/client', () => ({
     get: vi.fn(),
     restore: vi.fn(),
   },
-  paramTypeMastersApi: {
-    list: vi.fn().mockResolvedValue([]),
-    create: vi.fn().mockResolvedValue({}),
-    update: vi.fn().mockResolvedValue({}),
-    delete: vi.fn().mockResolvedValue({}),
-  },
+  paramTypeMastersApi: sharedDomainMocks.paramTypeMastersApi,
   speechTonePresetsApi: {
     list: vi.fn(),
     create: vi.fn(),
@@ -139,6 +176,15 @@ vi.mock('../../../api/client', () => ({
   },
   baseModelsApi: {
     list: vi.fn().mockResolvedValue([{ id: 1, name: 'Model A' }, { id: 2, name: 'Model B' }]),
+    create: vi.fn().mockResolvedValue({}),
+    update: vi.fn().mockResolvedValue({}),
+    delete: vi.fn().mockResolvedValue({}),
+  },
+  checkpointMappingsApi: {
+    list: vi.fn().mockResolvedValue([]),
+    getComfyCheckpoints: vi.fn().mockResolvedValue([]),
+    create: vi.fn().mockResolvedValue({}),
+    delete: vi.fn().mockResolvedValue({}),
   },
 }))
 
@@ -246,6 +292,10 @@ describe('SettingsPage Integration', () => {
   })
 
   afterEach(() => {
+    baseModelControl.real = false
+    vi.unstubAllGlobals()
+    vi.mocked(workflowsApi.list).mockResolvedValue([])
+    vi.mocked(mappingMastersApi.list).mockResolvedValue([])
     teardownNetworkGuard()
     MockWebSocketController.uninstall()
   })
@@ -1134,6 +1184,336 @@ describe('SettingsPage Integration', () => {
       const validated = validateConfig(configWithTemplate, [1], [])
       expect(validated.prompt_template_config?.template_id).toBe(5)
       expect(validated.prompt_template_config?.output_groups).toHaveLength(1)
+    })
+  })
+
+  describe('Responsive Settings Contract Migration (REQ-365 / REQ-381)', () => {
+    function stubViewport(width: number, height = 800) {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width })
+      Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: height })
+      vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+        matches:
+          (query.includes('max-width: 767px') && width <= 767) ||
+          (query.includes('min-width: 1280px') && width >= 1280) ||
+          (query.includes('min-width: 768px') && width >= 768),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })))
+    }
+
+    async function openMappingManagementItem(item: 'ステージ管理' | 'カスタム型マスタ', width: number) {
+      if (width < 768) {
+        const mappingCard = screen.getByTestId('settings-card-mapping')
+        fireEvent.click(within(mappingCard).getByRole('button', { name: '管理 ⋯' }))
+        const menu = screen.getByRole('menu', { name: 'Mapping master管理' })
+        fireEvent.click(within(menu).getByRole('menuitem', { name: item }))
+        return
+      }
+      fireEvent.click(screen.getByRole('button', { name: item }))
+    }
+
+    async function openWorkflowMenuItem(item: '名前変更' | 'コピー' | '削除') {
+      const trigger = await screen.findByRole('button', { name: 'wf-e2e の操作メニュー' })
+      fireEvent.click(trigger)
+      const menu = screen.getByRole('menu')
+      fireEvent.click(within(menu).getByRole('menuitem', { name: item }))
+    }
+
+    function expectCommonModalStructure(dialogName: RegExp, width: number) {
+      const dialogs = screen.getAllByRole('dialog')
+      expect(dialogs).toHaveLength(1)
+      const dialog = screen.getByRole('dialog', { name: dialogName })
+      expect(dialog).toBe(dialogs[0])
+      expect(dialog).toHaveAttribute('aria-modal', 'true')
+      expect(dialog).toHaveAttribute('data-radius-exempt')
+      expect(dialog).toHaveAttribute('data-sheet-max-height')
+      expect(dialog.style.getPropertyValue('--modal-sheet-max-height')).toBe('85dvh')
+
+      const backdrops = document.querySelectorAll('.modal-backdrop')
+      expect(backdrops).toHaveLength(1)
+      const backdrop = backdrops[0] as HTMLElement
+      expect(backdrop.contains(dialog)).toBe(true)
+      expect(dialog.closest('.modal-backdrop')).toBe(backdrop)
+      expect(backdrop.parentElement?.closest('.modal-backdrop')).toBeNull()
+      expect(document.body.contains(backdrop)).toBe(true)
+
+      const handles = within(dialog).getAllByTestId('modal-sheet-handle')
+      expect(handles).toHaveLength(1)
+      expect(handles[0]).toHaveClass('md:hidden')
+      if (width < 768) {
+        expect(dialog.className).toContain('rounded-t-2xl')
+        expect(backdrop.className).toContain('items-end')
+      } else {
+        expect(dialog.className).toContain('md:rounded-2xl')
+        expect(backdrop.className).toContain('md:items-center')
+      }
+    }
+
+    type DialogTarget = {
+      name: string
+      hash: 'workflows' | 'dialogue'
+      dialogName: RegExp
+      needsRealBaseModel?: boolean
+      open: (width: number) => Promise<void>
+    }
+
+    const DIALOG_TARGETS: Record<string, DialogTarget> = {
+      'param type manager': {
+        name: 'param type manager',
+        hash: 'workflows',
+        dialogName: /カスタム型マスタ管理/,
+        open: (width) => openMappingManagementItem('カスタム型マスタ', width),
+      },
+      'param type create': {
+        name: 'param type create',
+        hash: 'workflows',
+        dialogName: /カスタム型マスター作成/,
+        open: async (width) => {
+          await openMappingManagementItem('カスタム型マスタ', width)
+          const manager = await screen.findByRole('dialog', { name: /カスタム型マスタ管理/ })
+          fireEvent.click(within(manager).getByRole('button', { name: /新規型を作成/ }))
+        },
+      },
+      'mapping master edit': {
+        name: 'mapping master edit',
+        hash: 'workflows',
+        dialogName: /新規マッピングマスター作成/,
+        open: async () => {
+          fireEvent.click(await screen.findByRole('button', { name: /Add Master/ }))
+        },
+      },
+      'speech tone preset': {
+        name: 'speech tone preset',
+        hash: 'dialogue',
+        dialogName: /新規口調プリセット作成/,
+        open: async () => {
+          fireEvent.click(await screen.findByRole('button', { name: /プリセット追加/ }))
+        },
+      },
+      'mapping master delete': {
+        name: 'mapping master delete',
+        hash: 'workflows',
+        dialogName: /Delete Mapping Master\?/,
+        open: async () => {
+          const card = screen.getByTestId('settings-card-mapping')
+          const delBtn = await within(card).findByRole('button', { name: /を削除$/ })
+          fireEvent.click(delBtn)
+        },
+      },
+      'workflow rename': {
+        name: 'workflow rename',
+        hash: 'workflows',
+        dialogName: /ワークフロー名の変更/,
+        open: () => openWorkflowMenuItem('名前変更'),
+      },
+      'workflow copy': {
+        name: 'workflow copy',
+        hash: 'workflows',
+        dialogName: /ワークフローのコピー/,
+        open: () => openWorkflowMenuItem('コピー'),
+      },
+      'workflow delete': {
+        name: 'workflow delete',
+        hash: 'workflows',
+        dialogName: /ワークフロー「.+」を削除しますか？/,
+        open: () => openWorkflowMenuItem('削除'),
+      },
+      'base model manager': {
+        name: 'base model manager',
+        hash: 'workflows',
+        dialogName: /ベースモデルマスタ管理/,
+        needsRealBaseModel: true,
+        open: async () => {
+          const card = screen.getByTestId('settings-card-basemodel')
+          fireEvent.click(await within(card).findByRole('button', { name: 'モデルマスタ管理' }))
+        },
+      },
+      'base model create': {
+        name: 'base model create',
+        hash: 'workflows',
+        dialogName: /ベースモデル作成/,
+        needsRealBaseModel: true,
+        open: async () => {
+          const card = screen.getByTestId('settings-card-basemodel')
+          fireEvent.click(await within(card).findByRole('button', { name: 'モデルマスタ管理' }))
+          const manager = await screen.findByRole('dialog', { name: /ベースモデルマスタ管理/ })
+          fireEvent.click(within(manager).getByRole('button', { name: /モデル追加/ }))
+        },
+      },
+      'checkpoint mapping add': {
+        name: 'checkpoint mapping add',
+        hash: 'workflows',
+        dialogName: /チェックポイントマッピング追加/,
+        needsRealBaseModel: true,
+        open: async () => {
+          const card = screen.getByTestId('settings-card-basemodel')
+          fireEvent.click(await within(card).findByRole('button', { name: /マッピング追加/ }))
+        },
+      },
+    }
+
+    async function mountAndOpenTarget(target: DialogTarget, width: number, height = 800) {
+      stubViewport(width, height)
+      baseModelControl.real = Boolean(target.needsRealBaseModel)
+      vi.mocked(workflowsApi.list).mockResolvedValue([{ id: 1, name: 'wf-e2e', created_at: '2026-01-01T00:00:00Z' }] as any)
+      vi.mocked(mappingMastersApi.list).mockResolvedValue([
+        {
+          id: 1,
+          group_id: null,
+          base_key: 'positive_prompt',
+          name: 'Positive Prompt',
+          param_name: 'text',
+          input_type: 'textarea',
+          expected_class_types: ['CLIPTextEncode'],
+          base_title_patterns: null,
+          sort_order: 1,
+          variants: [],
+        },
+      ] as any)
+      window.location.hash = `#${target.hash}`
+      renderComponent()
+      await target.open(width)
+      await screen.findByRole('dialog', { name: target.dialogName })
+      expectCommonModalStructure(target.dialogName, width)
+    }
+
+    it('[REQ-365/AC-1] 1279px: single column order', () => {
+      stubViewport(1279, 800)
+      window.location.hash = '#workflows'
+      renderComponent()
+
+      const grid = screen.getByTestId('settings-workflows-grid')
+      expect(grid).toHaveClass('grid-cols-1')
+      const wf = screen.getByTestId('settings-card-workflow')
+      const mp = screen.getByTestId('settings-card-mapping')
+      const bm = screen.getByTestId('settings-card-basemodel')
+      expect(wf).toHaveClass('order-1')
+      expect(mp).toHaveClass('order-2')
+      expect(bm).toHaveClass('order-3')
+      expect(wf.compareDocumentPosition(mp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(mp.compareDocumentPosition(bm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    const sheetCases: Array<[string, keyof typeof DIALOG_TARGETS, number, number]> = [
+      ['[REQ-365/AC-9] 375px: param type manager opens as bottom sheet', 'param type manager', 375, 667],
+      ['[REQ-365/AC-9] 768px: same dialog is centered, not a sheet', 'param type manager', 768, 900],
+      ['[REQ-365/AC-9] 375px: mapping master edit opens as bottom sheet (one handle, 16px top radius, <=85dvh, no legacy ::before)', 'mapping master edit', 375, 667],
+      ['[REQ-365/AC-9] 1280px: mapping master edit is centered, not a sheet', 'mapping master edit', 1280, 900],
+      ['[REQ-365/AC-9] 375px: speech tone preset opens as bottom sheet (one handle, 16px top radius, <=85dvh, no legacy ::before)', 'speech tone preset', 375, 667],
+      ['[REQ-365/AC-9] 1280px: speech tone preset is centered, not a sheet', 'speech tone preset', 1280, 900],
+      ['[REQ-365/AC-9] 375px: mapping master delete opens as bottom sheet (one handle, 16px top radius, <=85dvh, no legacy ::before)', 'mapping master delete', 375, 667],
+      ['[REQ-365/AC-9] 1280px: mapping master delete is centered, not a sheet', 'mapping master delete', 1280, 900],
+      ['[REQ-365/AC-9] 375px: workflow rename opens as bottom sheet (one handle, 16px top radius, <=85dvh, no legacy ::before)', 'workflow rename', 375, 667],
+      ['[REQ-365/AC-9] 1280px: workflow rename is centered, not a sheet', 'workflow rename', 1280, 900],
+      ['[REQ-365/AC-9] 375px: workflow copy opens as bottom sheet (one handle, 16px top radius, <=85dvh, no legacy ::before)', 'workflow copy', 375, 667],
+      ['[REQ-365/AC-9] 1280px: workflow copy is centered, not a sheet', 'workflow copy', 1280, 900],
+      ['[REQ-365/AC-9] 375px: workflow delete opens as bottom sheet (one handle, 16px top radius, <=85dvh, no legacy ::before)', 'workflow delete', 375, 667],
+      ['[REQ-365/AC-9] 1280px: workflow delete is centered, not a sheet', 'workflow delete', 1280, 900],
+    ]
+
+    it.each(sheetCases)('%s', async (_title, targetKey, width, height) => {
+      await mountAndOpenTarget(DIALOG_TARGETS[targetKey], width, height)
+    })
+
+    const backdropTargetKeys: Array<keyof typeof DIALOG_TARGETS> = [
+      'mapping master edit',
+      'speech tone preset',
+      'mapping master delete',
+      'workflow rename',
+      'workflow copy',
+      'workflow delete',
+      'base model manager',
+      'base model create',
+      'checkpoint mapping add',
+      'param type manager',
+      'param type create',
+    ]
+
+    const backdropCases: Array<[string, keyof typeof DIALOG_TARGETS, number, number]> = backdropTargetKeys.flatMap(
+      (key) => [
+        [`[REQ-365/AC-9] 375px: ${key} backdrop covers the full viewport and blocks the header`, key, 375, 667],
+        [`[REQ-365/AC-9] 1280px: ${key} backdrop covers the full viewport and blocks the header`, key, 1280, 900],
+      ],
+    )
+
+    it.each(backdropCases)('%s', async (_title, targetKey, width, height) => {
+      await mountAndOpenTarget(DIALOG_TARGETS[targetKey], width, height)
+    })
+
+    it('[REQ-381/AC-1] 375px: all Settings tabs and representative values survive tab changes', async () => {
+      stubViewport(375, 812)
+      vi.mocked(llmPromptsApi.list).mockResolvedValue([
+        promptFixture,
+        { id: 10, key: 'bubble_detection_params', content: JSON.stringify({ min_area: 1000, min_brightness: 150 }), description: null, updated_at: '2026-01-01T00:00:00Z' },
+        { id: 11, key: 'translation_debounce', content: '500', description: null, updated_at: '2026-01-01T00:00:00Z' },
+      ])
+      window.location.hash = '#workflows'
+      renderComponent()
+
+      expect(screen.getByTestId('settings-card-workflow')).toBeVisible()
+      expect(screen.getByTestId('settings-card-basemodel')).toBeVisible()
+      expect(screen.getByTestId('settings-card-mapping')).toBeVisible()
+
+      fireEvent.click(screen.getByRole('tab', { name: 'プロンプト支援' }))
+      await waitFor(() => expect(window.location.hash).toBe('#prompt'))
+      expect(document.getElementById('settings-panel-prompt')).toHaveTextContent('プロンプト')
+
+      fireEvent.click(screen.getByRole('tab', { name: 'セリフ支援' }))
+      await waitFor(() => expect(window.location.hash).toBe('#dialogue'))
+      expect(await screen.findByRole('button', { name: /プリセット追加/ })).toBeVisible()
+      expect(screen.getByRole('spinbutton', { name: '最小面積 (min_area: 画素数)' })).toHaveValue(1000)
+
+      fireEvent.click(screen.getByRole('tab', { name: '翻訳' }))
+      await waitFor(() => expect(window.location.hash).toBe('#translation'))
+      await waitFor(() => expect(document.getElementById('translation-debounce')).toHaveValue('500'))
+
+      fireEvent.click(screen.getByRole('tab', { name: 'システム・一般' }))
+      await waitFor(() => expect(window.location.hash).toBe('#system'))
+      expect(screen.getByRole('region', { name: 'サービス管理' })).toBeVisible()
+      expect(screen.queryByRole('spinbutton', { name: '最小面積 (min_area: 画素数)' })).toBeNull()
+
+      fireEvent.click(screen.getByRole('tab', { name: '翻訳' }))
+      await waitFor(() => expect(document.getElementById('translation-debounce')).toHaveValue('500'))
+      fireEvent.click(screen.getByRole('tab', { name: 'セリフ支援' }))
+      expect(screen.getByRole('spinbutton', { name: '最小面積 (min_area: 画素数)' })).toHaveValue(1000)
+      fireEvent.click(screen.getByRole('tab', { name: 'システム・一般' }))
+      expect(screen.queryByRole('spinbutton', { name: '最小面積 (min_area: 画素数)' })).toBeNull()
+
+      expect(llmPromptsApi.update).not.toHaveBeenCalled()
+      expect(settingsApi.updateVram).not.toHaveBeenCalled()
+    })
+
+    it('[REQ-381/AC-5] 375px: info explanations stay inline while validation text remains visible', async () => {
+      stubViewport(375, 812)
+      vi.mocked(llmPromptsApi.list).mockResolvedValue([
+        promptFixture,
+        { id: 10, key: 'bubble_detection_params', content: JSON.stringify({ min_area: 1000, min_brightness: 150 }), description: null, updated_at: '2026-01-01T00:00:00Z' },
+      ])
+      window.location.hash = '#dialogue'
+      renderComponent()
+
+      const area = await screen.findByRole('spinbutton', { name: '最小面積 (min_area: 画素数)' })
+      fireEvent.change(area, { target: { value: '10' } })
+      fireEvent.blur(area)
+      const validationAlert = await screen.findByText('数値を確認してください。設定は未保存です。')
+      expect(validationAlert).toBeVisible()
+
+      const info = screen.getByRole('button', { name: '説明: 最小面積の説明' })
+      fireEvent.click(info)
+
+      const tip = await screen.findByRole('dialog', { name: '最小面積の説明' })
+      expect(tip).toBeVisible()
+      expect(tip).toHaveTextContent('吹き出しと判定する最小の画素サイズです。検出されない場合は小さくしてください。')
+      expect(validationAlert).toBeVisible()
+
+      fireEvent.pointerDown(screen.getByRole('heading', { name: /画像処理フィルタパラメータ/ }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '最小面積の説明' })).toBeNull())
+      expect(validationAlert).toBeVisible()
     })
   })
 })

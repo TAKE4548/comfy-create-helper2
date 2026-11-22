@@ -1,4 +1,5 @@
 ﻿import { test, expect, type Page } from '@playwright/test'
+import { MOBILE } from './support/viewports'
 
 const stamp = '2026-01-01T00:00:00Z'
 const WORKFLOW_LIST = [{ id: 1, name: 'W1', created_at: stamp }]
@@ -119,8 +120,8 @@ async function stubApi(page: Page) {
   })
 }
 
-async function openGenerate(page: Page, width: number, height: number) {
-  await page.setViewportSize({ width, height })
+async function openGenerate(page: Page, viewport: { width: number; height: number }) {
+  await page.setViewportSize(viewport)
   await page.addInitScript(() => {
     localStorage.clear()
     localStorage.setItem('prompt-surgeon-workflow-id', '1')
@@ -135,54 +136,10 @@ async function openGenerate(page: Page, width: number, height: number) {
 }
 
 test.describe('GeneratePage Snapshot Restore [REQ-265]', () => {
-  test('[REQ-265/AC-5] Desktop: opens SnapshotRestoreModal from dedicated button and snapshot card, previews details, and restores preset', async ({
+  test('[REQ-265/AC-6] Mobile (375x667): dedicated button fits without horizontal overflow and restores snapshot via sheet modal', { tag: '@critical' }, async ({
     page,
   }) => {
-    await openGenerate(page, 1280, 800)
-
-    // Expand the gallery drawer on desktop if collapsed
-    const expandBtn = page.getByRole('button', { name: '履歴を展開' })
-    if (await expandBtn.isVisible()) {
-      await expandBtn.click()
-    }
-
-    // Switch to snapshots tab
-    await page.getByRole('button', { name: 'スナップショット (Snapshots)' }).click()
-
-    // Dedicated button is visible and enabled
-    const openBtn = page.locator('#open-snapshot-restore-btn')
-    await expect(openBtn).toBeVisible()
-    await expect(openBtn).toBeEnabled()
-
-    // Open via dedicated button
-    await openBtn.click()
-    const dialog = page.getByRole('dialog', { name: 'スナップショットから復元' })
-    await expect(dialog).toBeVisible()
-
-    // Select snapshot #102 in modal grid and verify preview details
-    await dialog.getByRole('button', { name: /night city, neon lights/ }).click()
-    await expect(dialog.getByText('LoRA: 1件')).toBeVisible()
-    await expect(dialog.getByText('TagSet: 1件')).toBeVisible()
-    await expect(dialog.getByText('night city, neon lights').nth(1)).toBeVisible()
-
-    // Restore to active preset
-    await dialog.getByRole('button', { name: 'アクティブプリセットに復元' }).click()
-    await expect(dialog).toBeHidden()
-    await expect(page.getByText('night city').first()).toBeVisible()
-
-    // Clicking a snapshot card directly also opens preview modal with that snapshot selected (not silent overwrite)
-    await page.getByRole('button', { name: /masterpiece, 1girl/ }).click()
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /masterpiece, 1girl/ })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-  })
-
-  test('[REQ-265/AC-6] Mobile (390x844): dedicated button fits without horizontal overflow and restores snapshot via sheet modal', async ({
-    page,
-  }) => {
-    await openGenerate(page, 390, 844)
+    await openGenerate(page, MOBILE)
 
     // Switch to history section on mobile
     await page.getByRole('group', { name: '表示セクション' }).getByRole('button', { name: '履歴' }).click()
@@ -194,7 +151,7 @@ test.describe('GeneratePage Snapshot Restore [REQ-265]', () => {
     await expect(mobileBtn).toBeVisible()
     await expect(mobileBtn).toBeEnabled()
 
-    // Verify no horizontal overflow at 390px width
+    // Verify no horizontal overflow at 375px width
     const hasOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     )

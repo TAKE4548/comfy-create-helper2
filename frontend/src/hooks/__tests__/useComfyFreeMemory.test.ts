@@ -177,4 +177,23 @@ describe('useComfyFreeMemory', () => {
     gated = false
     await waitFor(() => expect(result.current.enabled).toBe(true))
   })
+
+  it('[REQ-412/AC-3] a header request while Settings is already sending is not sent twice', async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => { release = resolve })
+    const fetchMock = stubFetch(() => held.then(() => response(acceptedBody)))
+    const settings = await renderEnabled()
+    const header = await renderEnabled()
+    let settingsRun!: Promise<unknown>
+    act(() => { settingsRun = settings.result.current.run() })
+    await waitFor(() => expect(postCount(fetchMock)).toBe(1))
+    await waitFor(() => expect(header.result.current.enabled).toBe(false))
+    let second: Awaited<ReturnType<typeof header.result.current.run>> | undefined
+    await act(async () => { second = await header.result.current.run() })
+    expect(second).toBeNull()
+    expect(postCount(fetchMock)).toBe(1)
+    await act(async () => { release(); await settingsRun })
+    await waitFor(() => expect(header.result.current.enabled).toBe(true))
+    expect(postCount(fetchMock)).toBe(1)
+  })
 })

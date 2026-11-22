@@ -1,6 +1,11 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as fc from 'fast-check'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { http, HttpResponse } from 'msw'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { server } from '../../../../test/mocks/server'
+import { BubbleDetectionSection } from '../../components/BubbleDetectionSection'
+import { SettingsDraftProvider } from '../../context/SettingsDraftContext'
 import { useSettingsCommit } from '../useSettingsCommit'
 
 function deferred<T>() {
@@ -220,5 +225,88 @@ describe('useSettingsCommit resource sequencing', () => {
     expect(save).toHaveBeenCalledTimes(1)
     expect(timeout.mock.calls.length).toBe(callsBeforeResolve)
     timeout.mockRestore()
+  })
+})
+
+describe('useSettingsCommit numeric draft transport contract', () => {
+  beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+  afterEach(() => {
+    cleanup()
+    server.resetHandlers()
+    vi.unstubAllGlobals()
+  })
+  afterAll(() => server.close())
+
+  function mountMobileBubbleSection() {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <SettingsDraftProvider>
+          <BubbleDetectionSection isExpanded onToggle={vi.fn()} />
+        </SettingsDraftProvider>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('[REQ-381/AC-7] 375px: numeric draft is not sent until commit and repeated blur is idempotent', async () => {
+    const putKeys: string[] = []
+    server.use(
+      http.get('/api/llm-prompts', () => HttpResponse.json([
+        { id: 1, key: 'bubble_detection_params', content: JSON.stringify({ min_area: 1000, min_brightness: 150 }), description: null, updated_at: '2026-01-01T00:00:00Z' },
+      ])),
+      http.get('/api/snapshots', () => HttpResponse.json([])),
+      http.put('/api/llm-prompts/:key', async ({ params, request }) => {
+        const body = await request.json() as { content: string }
+        putKeys.push(String(params.key))
+        return HttpResponse.json({ id: 1, key: String(params.key), content: body.content, description: null, updated_at: '2026-01-01T00:00:00Z' })
+      }),
+    )
+
+    mountMobileBubbleSection()
+    const area = await screen.findByRole('spinbutton', { name: '最小面積 (min_area: 画素数)' })
+    fireEvent.change(area, { target: { value: '1200' } })
+    expect(putKeys).toHaveLength(0)
+
+    fireEvent.keyDown(area, { key: 'Enter' })
+    await waitFor(() => expect(putKeys.filter((k) => k === 'bubble_detection_params')).toHaveLength(1))
+
+    fireEvent.blur(area)
+    await Promise.resolve()
+    expect(putKeys.filter((k) => k === 'bubble_detection_params')).toHaveLength(1)
+  })
+
+  it('[REQ-381/AC-7] 375px: a 503 commit preserves the numeric draft and exposes failure', async () => {
+    let attempts = 0
+    server.use(
+      http.get('/api/llm-prompts', () => HttpResponse.json([
+        { id: 1, key: 'bubble_detection_params', content: JSON.stringify({ min_area: 1000, min_brightness: 150 }), description: null, updated_at: '2026-01-01T00:00:00Z' },
+      ])),
+      http.get('/api/snapshots', () => HttpResponse.json([])),
+      http.put('/api/llm-prompts/bubble_detection_params', () => {
+        attempts += 1
+        return HttpResponse.json({ detail: 'fixture failure' }, { status: 503 })
+      }),
+    )
+
+    mountMobileBubbleSection()
+    const area = await screen.findByRole('spinbutton', { name: '最小面積 (min_area: 画素数)' })
+    fireEvent.change(area, { target: { value: '1350' } })
+    expect(attempts).toBe(0)
+
+    fireEvent.keyDown(area, { key: 'Enter' })
+    await waitFor(() => expect(attempts).toBe(1))
+    expect(area).toHaveValue(1350)
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(attempts).toBe(1)
   })
 })

@@ -1,7 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, createMemoryRouter, Link, Outlet, RouterProvider, useLocation } from 'react-router-dom'
 import { LS_KEYS } from '../../../../utils/localStorageKeys'
+import { SettingsDraftBoundary } from '../../components/SettingsDraftBoundary'
+import { SettingsTabBar } from '../../components/SettingsTabBar'
+import { useSettingsDraftRegistration } from '../../context/SettingsDraftContext'
 import { SettingsTabId, useSettingsTab } from '../useSettingsTab'
 
 function Harness() {
@@ -105,5 +109,89 @@ describe('useSettingsTab', () => {
     })
     await waitFor(() => expect(window.location.hash).toBe('#workflows'))
     expect(window.location.search).toBe('?keep=2')
+  })
+
+  it('[REQ-381/AC-12] 768/1024/1280px: desktop layout, Settings hash history and History navigation work', async () => {
+    function LayoutShell() {
+      const location = useLocation()
+      return (
+        <div>
+          <nav aria-label="Primary navigation">
+            <Link to="/settings" aria-current={location.pathname === '/settings' ? 'page' : undefined}>Settings</Link>
+            <Link to="/history" aria-current={location.pathname === '/history' ? 'page' : undefined}>History</Link>
+          </nav>
+          <Outlet />
+        </div>
+      )
+    }
+
+    function DesktopSettingsView() {
+      const { activeTab, selectTab } = useSettingsTab()
+      const reg = useSettingsDraftRegistration('prompt-draft', { cancelQueued: () => {}, discardLocal: () => {} })
+      const [draft, setDraft] = useState('')
+      return (
+        <>
+          <SettingsTabBar activeTab={activeTab} onSelect={selectTab} />
+          <div id="settings-panel-prompt" hidden={activeTab !== 'prompt'}>
+            <input
+              aria-label="prompt draft"
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value)
+                reg.update({ dirty: true, invalid: false, failed: false, queued: false, inFlight: false })
+              }}
+            />
+          </div>
+          <div id="settings-panel-translation" hidden={activeTab !== 'translation'}>translation</div>
+        </>
+      )
+    }
+
+    const router = createMemoryRouter([
+      {
+        element: <LayoutShell />,
+        children: [
+          { path: '/settings', element: <SettingsDraftBoundary><DesktopSettingsView /></SettingsDraftBoundary> },
+          { path: '/history', element: <div>History Page</div> },
+        ],
+      },
+    ], { initialEntries: ['/settings#workflows'] })
+    render(<RouterProvider router={router} />)
+
+    const tabs = screen.getByRole('tablist', { name: '設定カテゴリー' })
+    expect(tabs).toHaveClass('md:grid', 'md:grid-cols-5')
+    expect(within(tabs).getByRole('tab', { name: 'ワークフロー・モデル' })).toBeInTheDocument()
+
+    fireEvent.click(within(tabs).getByRole('tab', { name: 'プロンプト支援' }))
+    await waitFor(() => expect(router.state.location.hash).toBe('#prompt'))
+    fireEvent.click(within(tabs).getByRole('tab', { name: '翻訳' }))
+    await waitFor(() => expect(router.state.location.hash).toBe('#translation'))
+
+    await act(async () => { await router.navigate(-1) })
+    await waitFor(() => expect(document.getElementById('settings-panel-prompt')).not.toHaveAttribute('hidden'))
+    await act(async () => { await router.navigate(1) })
+    await waitFor(() => expect(document.getElementById('settings-panel-translation')).not.toHaveAttribute('hidden'))
+
+    const nav = screen.getByRole('navigation', { name: 'Primary navigation' })
+    fireEvent.click(within(nav).getByRole('link', { name: 'History' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/history'))
+    expect(within(nav).getByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page')
+
+    fireEvent.click(within(nav).getByRole('link', { name: 'Settings' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
+    fireEvent.click(within(screen.getByRole('tablist', { name: '設定カテゴリー' })).getByRole('tab', { name: 'プロンプト支援' }))
+    const draftInput = screen.getByLabelText('prompt draft')
+    fireEvent.change(draftInput, { target: { value: '離脱確認draft' } })
+
+    fireEvent.click(within(nav).getByRole('link', { name: 'History' }))
+    const guard = await screen.findByRole('dialog', { name: '未保存の設定' })
+    fireEvent.click(within(guard).getByRole('button', { name: 'キャンセル' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '未保存の設定' })).toBeNull())
+    expect(draftInput).toHaveValue('離脱確認draft')
+
+    fireEvent.click(within(nav).getByRole('link', { name: 'History' }))
+    const leaveGuard = await screen.findByRole('dialog', { name: '未保存の設定' })
+    fireEvent.click(within(leaveGuard).getByRole('button', { name: '変更を破棄して移動' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/history'))
   })
 })

@@ -3,6 +3,9 @@
 Declared as a fixed Gate 3 command in .agents/verification.json. playwright.config.ts has no
 webServer entry and expects http://localhost:5173, so this wrapper owns the server lifecycle.
 Exit code is Playwright's, or 1 if the server never became ready.
+
+The normal Gate 3 runs only lane A: tests tagged @critical. When the caller passes --grep / -g
+(a local focused run), no @critical filter is added.
 """
 
 import socket
@@ -29,6 +32,13 @@ def stop_tree(server: subprocess.Popen) -> None:
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def playwright_argv(extra: list[str]) -> list[str]:
+    """Build the Playwright argv; add --grep @critical unless the caller supplies a grep."""
+    has_grep = any(a in ("--grep", "-g") or a.startswith("--grep=") for a in extra)
+    grep = [] if has_grep else ["--grep", "@critical"]
+    return ["npm.cmd", "exec", "--", "playwright", "test", f"--workers={WORKERS}", *grep, *extra]
+
+
 def main() -> int:
     if port_open():
         print(f"port {PORT} is already in use; stop the other server first", file=sys.stderr)
@@ -46,7 +56,7 @@ def main() -> int:
         extra = sys.argv[1:]  # optional Playwright arguments, e.g. a spec path for a focused run
         # Few workers: the Vite dev server compiles on demand, and many parallel workers push
         # the hover/overlay specs past their 10 s timeout (observed with the default worker count).
-        argv = ["npm.cmd", "exec", "--", "playwright", "test", f"--workers={WORKERS}", *extra]
+        argv = playwright_argv(extra)
         return subprocess.run(argv, cwd=FRONTEND).returncode
     finally:
         stop_tree(server)

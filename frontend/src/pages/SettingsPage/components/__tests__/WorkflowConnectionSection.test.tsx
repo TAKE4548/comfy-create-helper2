@@ -356,4 +356,30 @@ describe('WorkflowConnectionSection groups', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     expect(await screen.findByText('Delete workflow dialog')).toBeTruthy()
   })
+
+  it('[REQ-381/AC-8] 375px: workflow import preview requires the final explicit apply', async () => {
+    renderSection({ group: 'workflows', isExpandedConnections: false })
+    await screen.findByText('Example workflow')
+    fireEvent.click(screen.getByRole('button', { name: '対応付け・設定' }))
+    await screen.findByRole('heading', { name: 'Example workflow の対応付け' })
+
+    const importFixture = {
+      format: 'prompt-surgeon-workflow-config',
+      version: 1,
+      name: 'Example workflow',
+      json_body: { nodes: { '1': { class_type: 'KSampler', inputs: { seed: 9 } } } },
+      mappings: [],
+      target_base_model_id: null,
+      default_applied_assets: null,
+    }
+    fireEvent.change(screen.getByRole('textbox', { name: '設定JSONをインポート' }), {
+      target: { value: JSON.stringify(importFixture) },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'インポート内容を確認' }))
+    fireEvent.click(screen.getByRole('button', { name: '適用を確認' }))
+    expect(api.workflowsApi.update).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'この内容を適用する' }))
+    await waitFor(() => expect(api.workflowsApi.update).toHaveBeenCalledTimes(1))
+  })
 })

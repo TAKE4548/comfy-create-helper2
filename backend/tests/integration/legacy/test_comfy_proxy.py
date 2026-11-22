@@ -326,7 +326,7 @@ class TestComfyProxyAPI(unittest.TestCase):
                 mock_get.assert_called_once()
 
     def test_prune_disk_cache_if_needed(self):
-        """4,000件超過時に古い順にファイルが削除されて 3,600件まで間引かれること（定数を縮小して同じ論理を検証、REQ-394）。"""
+        """[REQ-394/AC-2] 4,000件超過時に古い順にファイルが削除されて 3,600件まで間引かれること（定数を縮小して同じ論理を検証、REQ-394）。"""
         import tempfile
         from pathlib import Path
 

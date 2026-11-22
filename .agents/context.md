@@ -25,14 +25,16 @@ This file defines repository-specific variables used by the AntiGravity agent sy
 - Backend Full Suite (Parallel): `backend\.venv\Scripts\python -m pytest -n auto` (逐次: `backend\.venv\Scripts\python -m pytest`)
 - Single Backend Test (TDD): `backend\.venv\Scripts\python -m pytest <path_to_test>`
 
-### Gate 3: End-to-End Browser Verification (実ブラウザ描画・スクロール / ~1.2秒)
-- Playwright E2E Suite (正式): `backend\.venv\Scripts\python scripts/run_e2e.py`（dev server 5173 自律起動・実行・終了。局所実行: `backend\.venv\Scripts\python scripts/run_e2e.py <spec_path>`）
+### Gate 3: End-to-End Browser Verification (レーンA: 実ブラウザの物理挙動 / 中央値 51.07秒・最大 52.33秒、27 ケース。予算は SPEC §8.6)
+- Playwright E2E Suite (正式、レーンAの @critical のみ): `backend\.venv\Scripts\python scripts/run_e2e.py`（dev server 5173 自律起動・実行・終了。局所実行: `backend\.venv\Scripts\python scripts/run_e2e.py <spec_path>`）
 - 直接実行 (非推奨・前提要): `cd frontend; npx playwright test`（前提: Vite dev server `http://localhost:5173` の事前起動が必須。未起動時は接続拒否 `net::ERR_CONNECTION_REFUSED` で失敗する）
+- レーンB 疎通E2E (専用・Gate 3 に含めない): `backend\.venv\Scripts\python scripts/run_e2e_system.py`（Frontend↔Backend↔一時DB。SPEC §4.1.3 の実行契機に該当する PBI で、通常の Gate 3 に加えて実行する。設計書に「レーンB: 要／不要」を書く）
+- 移行用の一時タグと退避レーンは削除済みで、退避レーン用の実行経路はない（REQ-436/AC-10）。本番バンドル E2E（`frontend/e2e/prod/`、`playwright.prod.config.ts`）は Gate 3・レーンA・レーンBの外にある。
 
 ## Test Architecture & Governance Conventions (SPEC-TESTING v2.1 / REQ-356)
 - **禁止事項**: テストファイル名・ディレクトリパスにチケット番号（`req\d+` や `REQ-\d+`）を含めることは厳禁（MUST [REQ-356/AC-1], [REQ-356/AC-2]）。
 - **テスト配置**:
-  - Frontend: 単体・パーツテストは隣接 `__tests__/` にコロケーション、画面統合は `pages/**/__tests__/`、共通ヘルパーは `src/test/utils/`、実ブラウザE2Eは `frontend/e2e/`。
+  - Frontend: 単体・パーツテストは隣接 `__tests__/` にコロケーション、画面統合は `pages/**/__tests__/`、共通ヘルパーは `src/test/utils/`、実ブラウザE2Eは `frontend/e2e/`（レーンA）と `frontend/e2e/system/`（レーンB）。新しい E2E 検証は機能ごとの既存の親 `test()` に `test.step` として追加する（SPEC §4.1.5）。
   - Backend: `backend/tests/` 直下は `conftest.py`、`unit/`、`integration/`、`governance/` のみ。
 - **命名規則**: テストケース名（`it` / `def test_*`）には必ず `[REQ-xxx/AC-n]` プレフィックスを付与してPBIトレーサビリティを確保する（MUST [REQ-356/AC-9], [REQ-356/AC-15]）。
 - **規約検証**: `backend\.venv\Scripts\python scripts/verify_test_naming.py` (CI/コミット前は `--strict`)

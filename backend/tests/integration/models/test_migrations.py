@@ -710,7 +710,7 @@ def test_req417_ac7_phase5_composite_unique_constraints_and_null_selector():
 @pytest.mark.integration
 @getattr(pytest.mark, "REQ-417")
 def test_req417_seed_initial_data_creates_rulesets_and_variants():
-    """Verify seed_initial_data populates RuleSets, NodeSelectors, and links Variants with role, binding_rule_set_id, node_selector_id."""
+    """[REQ-417/AC-1] Verify seed_initial_data populates RuleSets, NodeSelectors, and links Variants with role, binding_rule_set_id, node_selector_id."""
     engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
     Base.metadata.create_all(bind=engine)
     run_migrations(target_engine=engine)

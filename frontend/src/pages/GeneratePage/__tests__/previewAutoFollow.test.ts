@@ -60,6 +60,36 @@ describe('REQ-264: Preview Auto-Follow and Lock Toggle E2E Integration', () => {
     expect(localStorage.getItem(LS_KEYS.PREVIEW_AUTO_FOLLOW)).toBe('true')
   })
 
+  it('[REQ-383/AC-10] Desktop: auto-follow and session filter bidirectional sync between reel toolbar and history pane', () => {
+    const { result } = renderHook(() => useGenerateDisplayState({ selectedWorkflowId: 1 }), { wrapper })
+
+    // The reel toolbar and the history pane both read these two values from the same hook state.
+    const followBefore = result.current.previewAutoFollow
+    const filterBefore = !!result.current.filterOwnSession
+
+    act(() => {
+      result.current.handleToggleAutoFollow()
+    })
+    expect(result.current.previewAutoFollow).toBe(!followBefore)
+    expect(useGenerationStore.getState().previewAutoFollow).toBe(!followBefore)
+    expect(localStorage.getItem(LS_KEYS.PREVIEW_AUTO_FOLLOW)).toBe(String(!followBefore))
+
+    act(() => {
+      result.current.setFilterOwnSession(!filterBefore)
+    })
+    expect(!!result.current.filterOwnSession).toBe(!filterBefore)
+    expect(!!useGenerationStore.getState().filterOwnSession).toBe(!filterBefore)
+    expect(localStorage.getItem(LS_KEYS.FILTER_OWN)).toBe(String(!filterBefore))
+
+    // Toggling back restores both values (bidirectional).
+    act(() => {
+      result.current.handleToggleAutoFollow()
+      result.current.setFilterOwnSession(filterBefore)
+    })
+    expect(result.current.previewAutoFollow).toBe(followBefore)
+    expect(!!result.current.filterOwnSession).toBe(filterBefore)
+  })
+
   it('AC-2: auto-follows latest image when new generation finishes in auto-follow mode (modal & store)', async () => {
     const { result } = renderHook(() => useGenerateDisplayState({ selectedWorkflowId: 1 }), { wrapper })
 

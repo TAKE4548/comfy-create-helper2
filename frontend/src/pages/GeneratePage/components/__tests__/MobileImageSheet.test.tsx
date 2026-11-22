@@ -617,7 +617,7 @@ describe('MobileImageSheet REQ-372', () => {
       expect(screen.getByTestId('mobile-image-carousel-track').querySelectorAll('img')).toHaveLength(1)
     })
 
-    it('[REQ-431/Bug-1] preserves DOM node identity and transitions directly via absolute-index coordinates on carousel commit', () => {
+    it('[REQ-431/AC-1] preserves DOM node identity and transitions directly via absolute-index coordinates on carousel commit', () => {
       const onSelectImage = vi.fn()
       const { rerender } = render(
         <MobileImageSheet
@@ -667,7 +667,7 @@ describe('MobileImageSheet REQ-372', () => {
       expect((centerImgAfter.parentElement as HTMLElement).style.transform).toBe('translateX(200%)')
     })
 
-    it('[REQ-431/Bug-2] sets overscrollBehaviorY while open, restores on close, and calls preventDefault on native touchmove except when scrollTop > 0', () => {
+    it('[REQ-431/AC-4] sets overscrollBehaviorY while open, restores on close, and calls preventDefault on native touchmove except when scrollTop > 0', () => {
       document.documentElement.style.overscrollBehaviorY = 'auto'
       document.body.style.overscrollBehaviorY = 'auto'
 

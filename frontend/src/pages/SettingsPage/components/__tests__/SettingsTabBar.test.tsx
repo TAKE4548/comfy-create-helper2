@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { SettingsTabBar } from '../SettingsTabBar'
+import type { SettingsTabId } from '../../hooks/useSettingsTab'
 
 const labels = [
   ['workflows', 'ワークフロー・モデル', 'モデル'],
@@ -162,5 +165,44 @@ describe('SettingsTabBar', () => {
     fireEvent.click(tab)
     expect(onSelect).toHaveBeenCalledWith('translation')
     expect(tab).toHaveFocus()
+  })
+
+  it('[REQ-365/AC-2] 767px: horizontal swipe tablist with numbered compact labels', () => {
+    render(<SettingsTabBar activeTab="workflows" onSelect={vi.fn()} />)
+    const tablist = screen.getByRole('tablist', { name: '設定カテゴリー' })
+    expect(tablist).toHaveClass('overflow-x-auto', 'snap-x', 'snap-mandatory')
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs[0].querySelector('span.md\\:hidden')).toHaveTextContent('① モデル')
+    expect(tabs[tabs.length - 1].querySelector('span.md\\:hidden')).toHaveTextContent('⑤ システム')
+    expect(tabs[0]).toHaveAttribute('aria-label', 'ワークフロー・モデル')
+    expect(tabs[tabs.length - 1]).toHaveAttribute('aria-label', 'システム・一般')
+  })
+
+  it('[REQ-365/AC-2] 768px: grid tabs with long labels', () => {
+    render(<SettingsTabBar activeTab="workflows" onSelect={vi.fn()} />)
+    const tablist = screen.getByRole('tablist', { name: '設定カテゴリー' })
+    expect(tablist).toHaveClass('md:grid', 'md:grid-cols-5')
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs[0].querySelector('span.hidden.md\\:inline')).toHaveTextContent('ワークフロー・モデル')
+    expect(tabs[tabs.length - 1].querySelector('span.hidden.md\\:inline')).toHaveTextContent('システム・一般')
+  })
+
+  it('[REQ-381/AC-9] 375px: Settings tab buttons support direct keyboard selection', async () => {
+    const user = userEvent.setup()
+    function ControlledTabBar() {
+      const [activeTab, setActiveTab] = useState<SettingsTabId>('workflows')
+      return (
+        <>
+          <SettingsTabBar activeTab={activeTab} onSelect={setActiveTab} />
+          <div id="settings-panel-prompt" hidden={activeTab !== 'prompt'}>prompt</div>
+        </>
+      )
+    }
+    render(<ControlledTabBar />)
+    const promptTab = screen.getByRole('tab', { name: 'プロンプト支援' })
+    promptTab.focus()
+    await user.keyboard('{Enter}')
+    expect(promptTab).toHaveAttribute('aria-selected', 'true')
+    expect(document.getElementById('settings-panel-prompt')).not.toHaveAttribute('hidden')
   })
 })

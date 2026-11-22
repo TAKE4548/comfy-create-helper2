@@ -1,12 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
+import { DESKTOP } from './e2e/support/viewports';
 
 /**
  * Playwright E2E configuration for Prompt Surgeon frontend.
- * Conforms to SPEC-TESTING v2.1 Gate 3 E2E testing boundary.
+ * Collection settings for lane A (physical behavior). `prod/` (production bundle) and
+ * `system/` (lane B) are out of scope.
  */
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: ['**/prod/**'],
+  testIgnore: ['**/prod/**', '**/system/**'],
   timeout: 10000,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -20,7 +22,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], viewport: DESKTOP },
     },
   ],
 });

@@ -251,4 +251,50 @@ describe('SnapshotRestoreModal', () => {
 
     expect(mockOnRestore).not.toHaveBeenCalled()
   })
+
+  it('[REQ-265/AC-5] Desktop: previews snapshot details and restores the preset', async () => {
+    const detailed102: Snapshot = {
+      ...mockDetail102,
+      loras: [{ id: 2, snapshot_id: 102, lora_id: 12, strength: 0.7, role: 'base' }],
+      tag_sets: [{ id: 1, snapshot_id: 102, tag_set_id: 21, role: 'positive' }],
+    }
+    vi.mocked(snapshotsApi.get).mockImplementation(async (id: number) => {
+      if (id === 101) return mockDetail101
+      if (id === 102) return detailed102
+      throw new Error('Not found')
+    })
+
+    render(
+      <SnapshotRestoreModal
+        isOpen
+        onClose={mockOnClose}
+        snapshots={mockSnapshots}
+        initialSnapshotId={101}
+        onRestore={mockOnRestore}
+      />
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'スナップショットから復元' })
+    await waitFor(() => {
+      expect(snapshotsApi.get).toHaveBeenCalledWith(101)
+    })
+
+    const secondCard = screen.getByRole('button', { name: /スナップショット #102/ })
+    fireEvent.click(secondCard)
+
+    await waitFor(() => {
+      expect(snapshotsApi.get).toHaveBeenCalledWith(102)
+      expect(screen.getByText(/LoRA:\s*1件/)).toBeInTheDocument()
+      expect(screen.getByText(/TagSet:\s*1件/)).toBeInTheDocument()
+    })
+    expect(secondCard).toHaveAttribute('aria-pressed', 'true')
+    expect(dialog.textContent).toContain('sunset beach, dramatic lighting, masterpiece')
+
+    fireEvent.click(screen.getByRole('button', { name: 'アクティブプリセットに復元' }))
+    await waitFor(() => {
+      expect(mockOnRestore).toHaveBeenCalledTimes(1)
+      expect(mockOnRestore).toHaveBeenCalledWith(102)
+      expect(mockOnClose).toHaveBeenCalledTimes(1)
+    })
+  })
 })

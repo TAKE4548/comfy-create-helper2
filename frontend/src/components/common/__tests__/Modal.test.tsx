@@ -537,7 +537,7 @@ describe('Common Modal component', () => {
       expect(dialog.style.transform).toBe('')
     })
 
-    it('[REQ-408/RT-1] clamps negative deltaY to 0 when dragged upwards', () => {
+    it('clamps negative deltaY to 0 when dragged upwards', () => {
       setViewportWidth(375)
       const handleClose = vi.fn()
       render(
@@ -557,7 +557,7 @@ describe('Common Modal component', () => {
       expect(dialog.style.transform).toBe('')
     })
 
-    it('[REQ-408/RT-2] safely resets position on touchCancel without triggering onClose', () => {
+    it('[REQ-408/AC-2] safely resets position on touchCancel without triggering onClose', () => {
       setViewportWidth(375)
       const handleClose = vi.fn()
       render(
@@ -576,7 +576,7 @@ describe('Common Modal component', () => {
       expect(dialog.style.transform).toBe('')
     })
 
-    it('[REQ-408/RT-3] respects disableSwipeToClose prop even on mobile viewports', () => {
+    it('respects disableSwipeToClose prop even on mobile viewports', () => {
       setViewportWidth(375)
       const handleClose = vi.fn()
       render(

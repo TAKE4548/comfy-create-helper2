@@ -487,7 +487,7 @@ describe('GenerateParallelPreview', () => {
     expect(thumbImg.getAttribute('src')).toContain('/api/comfy/thumbnail?filename=prompt_failed.png')
   })
 
-  it('[REQ-383/RT-1] handles empty images array without NaN or crashing', () => {
+  it('[REQ-383/AC-1] handles empty images array without NaN or crashing', () => {
     const { container } = render(
       <GenerateParallelPreview
         images={[]}
@@ -503,7 +503,7 @@ describe('GenerateParallelPreview', () => {
     expect(oldestBtn?.disabled).toBe(true)
   })
 
-  it('[REQ-383/RT-4] anchors scroll position on prepended new image when previewAutoFollow is false', () => {
+  it('[REQ-383/AC-1] anchors scroll position on prepended new image when previewAutoFollow is false', () => {
     const onSelect = vi.fn()
     const { container, rerender } = render(
       <GenerateParallelPreview

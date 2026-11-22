@@ -94,6 +94,63 @@ describe('headerMenuPlacement pure function', () => {
       expect(r.shouldClose).toBe(false)
     })
 
+    // Transferred from the harness E2E: pure geometry (no DOM) of the panel inside short / narrow viewports.
+    const ACTION_INPUTS: { id: string; anchor: RectLike; align: 'start' | 'end'; panelWidth: number }[] = [
+      { id: 'workflow', anchor: { top: 11, bottom: 39, left: 20, right: 48 }, align: 'start', panelWidth: 240 },
+      { id: 'kebab', anchor: { top: 11, bottom: 39, left: 300, right: 330 }, align: 'end', panelWidth: 220 },
+      { id: 'pill', anchor: { top: 43, bottom: 71, left: 250, right: 330 }, align: 'end', panelWidth: 280 },
+      { id: 'future', anchor: { top: 11, bottom: 39, left: 100, right: 130 }, align: 'start', panelWidth: 260 },
+    ]
+    const actionInput = (id: string) => ACTION_INPUTS.find((a) => a.id === id)!
+
+    it.each([
+      ['[REQ-346/AC-3] workflow @1280x360: maxHeight はビューポート高さ-8px 以下に収まる', 'workflow', 360],
+      ['[REQ-346/AC-3] workflow @1280x280: maxHeight はビューポート高さ-8px 以下に収まる', 'workflow', 280],
+      ['[REQ-346/AC-3] future @1280x360: maxHeight はビューポート高さ-8px 以下に収まる', 'future', 360],
+      ['[REQ-346/AC-3] future @1280x280: maxHeight はビューポート高さ-8px 以下に収まる', 'future', 280],
+    ])('%s', (_name, id, h) => {
+      const a = actionInput(id)
+      const r = computeHeaderMenuPlacement({
+        anchor: a.anchor,
+        headerBottom: 56,
+        panelWidth: a.panelWidth,
+        viewport: { width: 1280, height: h },
+        align: a.align,
+      })
+      expect(r.top + r.maxHeight).toBeLessThanOrEqual(h - EDGE)
+      expect(r.maxHeight).toBeGreaterThanOrEqual(0)
+      expect(r.shouldClose).toBe(false)
+    })
+
+    it('[REQ-346/AC-5] 幅320: 全アクションのパネルが左右 >= 0 かつ画面内', () => {
+      for (const a of ACTION_INPUTS) {
+        const r = computeHeaderMenuPlacement({
+          anchor: a.anchor,
+          headerBottom: 56,
+          panelWidth: a.panelWidth,
+          viewport: { width: 320, height: 667 },
+          align: a.align,
+        })
+        const width = Math.min(a.panelWidth, 320 - 2 * EDGE)
+        expect(r.left).toBeGreaterThanOrEqual(0)
+        expect(r.left + width).toBeLessThanOrEqual(320)
+      }
+    })
+
+    it('[REQ-346/AC-3] 高さ280: 全アクションで maxHeight が画面内に収まりスクロール可能になる', () => {
+      for (const a of ACTION_INPUTS) {
+        const r = computeHeaderMenuPlacement({
+          anchor: a.anchor,
+          headerBottom: 56,
+          panelWidth: a.panelWidth,
+          viewport: { width: 1280, height: 280 },
+          align: a.align,
+        })
+        expect(r.maxHeight).toBeGreaterThan(0)
+        expect(r.top + r.maxHeight).toBeLessThanOrEqual(280 - EDGE)
+      }
+    })
+
     it('[REQ-346/AC-6] zero rect is not treated as offscreen (jsdom getBoundingClientRect)', () => {
       const r = computeHeaderMenuPlacement({
         anchor: { top: 0, bottom: 0, left: 0, right: 0 },

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { MOBILE } from './support/viewports'
 
 const WORKFLOW_LIST = [{ id: 1, name: 'W1', created_at: '2026-01-01T00:00:00Z' }]
 const WORKFLOW = {
@@ -105,7 +106,7 @@ async function stubApi(page: Page): Promise<{ puts: PutRecord[] }> {
   return { puts }
 }
 
-async function openBulkEditParams(page: Page, width: number, height: number, mobile: boolean) {
+async function openBulkEditParams(page: Page, viewport: { width: number; height: number }, mobile: boolean) {
   await page.addInitScript(({ images }) => {
     localStorage.clear()
     localStorage.setItem('prompt-surgeon-workflow-id', '1')
@@ -117,7 +118,7 @@ async function openBulkEditParams(page: Page, width: number, height: number, mob
     } catch {}
   }, { images: [HISTORY_URL] })
   const api = await stubApi(page)
-  await page.setViewportSize({ width, height })
+  await page.setViewportSize(viewport)
   await page.goto('/')
   await expect(page.locator('#workflow-actions-btn')).toBeVisible()
 
@@ -143,8 +144,8 @@ async function pickSnapshot(page: Page): Promise<void> {
 test.describe('Profile bulk edit image param', () => {
   test.setTimeout(45000)
 
-  test('[REQ-427/AC-3] 360x780: image field fits, hit areas are 44px+, picker is in front and Escape closes only the picker', async ({ page }) => {
-    const { bulk } = await openBulkEditParams(page, 360, 780, true)
+  test('[REQ-427/AC-3] 375x667: image field fits, hit areas are 44px+, picker is in front and Escape closes only the picker', { tag: '@critical' }, async ({ page }) => {
+    const { bulk } = await openBulkEditParams(page, MOBILE, true)
     const field = page.getByTestId('image-param-bulk-ref_image')
     await expect(field).toBeVisible()
     await expect(field.getByText('未指定')).toBeVisible()
@@ -203,31 +204,5 @@ test.describe('Profile bulk edit image param', () => {
     await expect(dialog).toBeHidden()
     await expect(field.getByAltText('選択中の参照画像')).toBeVisible()
     await expect(bulk).toBeVisible()
-  })
-
-  test('[REQ-427/AC-8] 1280x800: chosen image shows a thumbnail and applying to 2 presets sends 2 PUTs with the same token', async ({ page }) => {
-    const { puts } = await openBulkEditParams(page, 1280, 800, false)
-    const field = page.getByTestId('image-param-bulk-ref_image')
-    await expect(field.getByText('未指定')).toBeVisible()
-
-    await field.locator('xpath=..').locator('label').first().click()
-    await field.getByRole('button', { name: '履歴/スナップショットから選択' }).click()
-    await pickSnapshot(page)
-
-    const thumb = field.getByAltText('選択中の参照画像')
-    await expect(thumb).toBeVisible()
-    await expect(thumb).toHaveAttribute('src', `/api/ref-images/${REF_ID}/thumbnail`)
-    await expect
-      .poll(() => thumb.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
-      .toBe(true)
-
-    await page.getByRole('button', { name: /件に適用/ }).click()
-    await page.getByRole('button', { name: '適用する' }).click()
-
-    await expect.poll(() => puts.length).toBe(2)
-    expect(puts.map((p) => p.id).sort()).toEqual([11, 12])
-    for (const p of puts) {
-      expect(p.body.param_values?.ref_image).toBe(TOKEN)
-    }
   })
 })

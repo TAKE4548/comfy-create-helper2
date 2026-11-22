@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test';
+import { DESKTOP, MOBILE } from './support/viewports';
 
 test.describe('Sticky Header E2E', () => {
   const viewports = [
-    { name: 'Desktop', width: 1280, height: 800 },
-    { name: 'Mobile', width: 375, height: 667 },
+    { name: 'Desktop', ...DESKTOP },
+    { name: 'Mobile', ...MOBILE },
   ];
 
   for (const vp of viewports) {
-    test(`[REQ-356/AC-8] sticky header remains in view on scroll (${vp.name})`, async ({ page }) => {
+    test(`[REQ-356/AC-8] sticky header remains in view on scroll (${vp.name})`, { tag: '@critical' }, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
       await page.route('**/*', async (route) => {

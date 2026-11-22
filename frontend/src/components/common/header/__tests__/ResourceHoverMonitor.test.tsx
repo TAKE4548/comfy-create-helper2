@@ -578,4 +578,130 @@ describe('ResourceHoverMonitor', () => {
     expect(overlay.style.maxHeight).toBe('228px')
     expect(overlay.contains(screen.getByTestId('resource-free-memory'))).toBe(true)
   })
+
+  // --- REQ-436: logic moved from the former A4 E2E (viewport-dependent geometry is computed from window.innerHeight and the header rect) ---
+
+  const hoverCardWithHeader = (vh: number, headerBottom: number) => {
+    stubGeometryWithHeader({ vw: 1024, vh, headerBottom })
+    render(<div data-page-header-root=""><ResourceHoverMonitor /></div>)
+    const monitor = screen.getByTestId('resource-hover-monitor')
+    fireEvent.mouseEnter(monitor)
+    return monitor
+  }
+
+  it('[REQ-346/AC-3] A4 hover card caps its height to the remaining viewport height', () => {
+    hoverCardWithHeader(300, 80)
+    const card = screen.getByTestId('resource-hover-card')
+    expect(card.style.top).toBe('86px')
+    expect(card.style.maxHeight).toBe('206px')
+    expect(card.className).toContain('overflow-y-auto')
+    expect(card.className).toContain('overscroll-contain')
+  })
+
+  it('[REQ-346/AC-3] A4 auto-closes when the remaining height is below 96px', () => {
+    // remaining height = vh - (headerBottom + 6) - 8 = 90 (< 96)
+    hoverCardWithHeader(80 + 6 + 90 + 8, 80)
+    expect(screen.queryByTestId('resource-hover-card')).toBeNull()
+  })
+
+  it('[REQ-346/AC-4] rapid hover in/out ten times leaves no orphan panel', () => {
+    stubGeometryWithHeader({ vw: 1024, vh: 768, headerBottom: 80 })
+    render(<div data-page-header-root=""><ResourceHoverMonitor /></div>)
+    const monitor = screen.getByTestId('resource-hover-monitor')
+    for (let i = 0; i < 10; i++) {
+      fireEvent.mouseEnter(monitor)
+      fireEvent.mouseLeave(monitor)
+    }
+    expect(document.querySelectorAll('[data-header-menu-panel]')).toHaveLength(0)
+    fireEvent.mouseEnter(monitor)
+    expect(screen.getByTestId('resource-hover-card')).toBeTruthy()
+    expect(document.querySelectorAll('[data-header-menu-panel]').length).toBeLessThanOrEqual(1)
+  })
+
+  it('[REQ-412/AC-3][REQ-412/AC-4] idle request is sent once, the button is busy until confirmation, and acceptance wording is shown', async () => {
+    stubGeometry()
+    let resolvePost!: (r: Response) => void
+    const posts = stubFetch(() => new Promise<Response>((resolve) => { resolvePost = resolve }))
+    openCard()
+    await waitFor(() => expect(freeButton()).toBeEnabled())
+    fireEvent.click(freeButton())
+    await waitFor(() => expect(freeButton()).toBeDisabled())
+    expect(freeButton().getAttribute('aria-busy')).toBe('true')
+    fireEvent.click(freeButton())
+    expect(posts()).toBe(1)
+    await act(async () => { resolvePost(jsonResponse(ACCEPTED_BODY)) })
+    await waitFor(() => expect(screen.getByTestId('resource-free-memory-status').textContent)
+      .toBe('解放要求を受け付けました。空き容量は監視値で確認してください'))
+    await waitFor(() => expect(freeButton()).toBeEnabled())
+    expect(freeButton().getAttribute('aria-busy')).toBe('false')
+    expect(screen.getByTestId('resource-free-memory-status').textContent).not.toMatch(/完了|解放しました/)
+    expect(posts()).toBe(1)
+  })
+
+  it('[REQ-412/AC-5] executing, queued and unreachable Manager disable the button with a reason', () => {
+    const cases: Array<[() => void, string]> = [
+      [() => { setManager(comfyWith({ running: true, status: 'LISTEN', execution_state: 'executing', queue_running: 1, queue_pending: 0 })) }, 'ComfyUIで生成中です。'],
+      [() => { setManager(comfyWith({ running: true, status: 'LISTEN', execution_state: 'idle', queue_running: 0, queue_pending: 2 })) }, 'ComfyUIのキューが空ではありません。'],
+      [() => { setManager(null, false) }, 'Manager状態を確認できません。'],
+    ]
+    for (const [arrange, reason] of cases) {
+      stubGeometry()
+      const posts = stubFetch(() => Promise.resolve(jsonResponse(ACCEPTED_BODY)))
+      arrange()
+      const { unmount } = render(<ResourceHoverMonitor />)
+      fireEvent.mouseEnter(screen.getByTestId('resource-hover-monitor'))
+      expect(freeButton()).toBeDisabled()
+      expect(screen.getByTestId('resource-free-memory-reason').textContent).toBe(reason)
+      fireEvent.click(freeButton())
+      expect(posts()).toBe(0)
+      unmount()
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('[REQ-412/AC-6] HTTP 504 and a dropped connection show 要求結果未確認 without resending', async () => {
+    const cases: Array<() => Promise<Response>> = [
+      () => Promise.resolve(jsonResponse({}, 504)),
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    ]
+    for (const onPost of cases) {
+      stubGeometry()
+      const posts = stubFetch(onPost)
+      const { unmount } = render(<ResourceHoverMonitor />)
+      fireEvent.mouseEnter(screen.getByTestId('resource-hover-monitor'))
+      await waitFor(() => expect(freeButton()).toBeEnabled())
+      fireEvent.click(freeButton())
+      await waitFor(() => expect(screen.getByTestId('resource-free-memory-status').textContent).toContain('要求結果未確認'))
+      await waitFor(() => expect(freeButton()).toBeEnabled())
+      expect(posts()).toBe(1)
+      unmount()
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+      resetManagerOperationStoreForTests()
+    }
+  })
+
+  it('[REQ-412/AC-7] on a short viewport the card height is capped so the free-memory button stays inside the scroll area', () => {
+    // remaining height = 200 -> card top = headerBottom + 6, maxHeight = 200
+    hoverCardWithHeader(80 + 6 + 200 + 8, 80)
+    const card = screen.getByTestId('resource-hover-card')
+    expect(card.style.top).toBe('86px')
+    expect(card.style.maxHeight).toBe('200px')
+    expect(card.className).toContain('overflow-y-auto')
+    expect(card.contains(freeButton())).toBe(true)
+  })
+
+  it('[REQ-412/AC-1] leaving the card from the disabled button closes the card', () => {
+    stubGeometry()
+    const posts = stubFetch(() => Promise.resolve(jsonResponse(ACCEPTED_BODY)))
+    setManager(null, false)
+    const monitor = openCard()
+    expect(freeButton()).toBeDisabled()
+    fireEvent.mouseOut(monitor, { relatedTarget: freeButton() })
+    expect(screen.queryByTestId('resource-hover-card')).not.toBeNull()
+    fireEvent.mouseOut(screen.getByTestId('resource-hover-card'), { relatedTarget: document.body })
+    expect(screen.queryByTestId('resource-hover-card')).toBeNull()
+    expect(posts()).toBe(0)
+  })
 })

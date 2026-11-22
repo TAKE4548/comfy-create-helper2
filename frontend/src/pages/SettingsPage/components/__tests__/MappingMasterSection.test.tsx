@@ -458,6 +458,50 @@ describe('MappingMasterSection responsive management menu', () => {
     expect(within(guard).getByRole('button', { name: /変更を破棄して移動/ })).toBeEnabled()
   }, 20000)
 
+  it('[REQ-381/AC-3] 375px: Add Master remains directly available beside the management menu', async () => {
+    setMobile(true)
+    serveMappingModalReads()
+    renderMappingSection()
+    const add = await screen.findByRole('button', { name: /マスタ追加|Add Master/ })
+    const menu = await screen.findByRole('button', { name: '管理 ⋯' })
+    expect(add).toBeVisible()
+    expect(menu).toBeVisible()
+    expect(add).not.toBe(menu)
+    fireEvent.click(add)
+    expect(await screen.findByRole('dialog', { name: /新規マッピングマスター作成/ })).toBeVisible()
+  })
+
+  it('[REQ-381/AC-4] 375px: mapping management menu opens and Escape restores focus', async () => {
+    setMobile(true)
+    serveMappingModalReads()
+    renderMappingSection()
+    const trigger = await screen.findByRole('button', { name: '管理 ⋯' })
+    fireEvent.click(trigger)
+    const menu = screen.getByRole('menu', { name: 'Mapping master管理' })
+    const stageItem = within(menu).getByRole('menuitem', { name: 'ステージ管理' })
+    const customItem = within(menu).getByRole('menuitem', { name: 'カスタム型マスタ' })
+    expect(stageItem).toBeVisible()
+    expect(customItem).toBeVisible()
+
+    fireEvent.keyDown(stageItem, { key: 'Escape' })
+    expect(screen.queryByRole('menu', { name: 'Mapping master管理' })).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+
+    fireEvent.click(trigger)
+    const stageMenu = screen.getByRole('menu', { name: 'Mapping master管理' })
+    fireEvent.click(within(stageMenu).getByRole('menuitem', { name: 'ステージ管理' }))
+    expect(await screen.findByRole('dialog', { name: /ステージ管理/ })).toBeVisible()
+    expect(screen.queryByRole('menu', { name: 'Mapping master管理' })).not.toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /ステージ管理/ })).not.toBeInTheDocument())
+
+    fireEvent.click(trigger)
+    const reopenedMenu = screen.getByRole('menu', { name: 'Mapping master管理' })
+    fireEvent.click(within(reopenedMenu).getByRole('menuitem', { name: 'カスタム型マスタ' }))
+    expect(await screen.findByRole('dialog', { name: /カスタム型マスタ管理/ })).toBeVisible()
+    expect(screen.queryByRole('menu', { name: 'Mapping master管理' })).not.toBeInTheDocument()
+  })
+
 })
 
 describe('MappingMasterSection layout and scroll contract (REQ-430)', () => {

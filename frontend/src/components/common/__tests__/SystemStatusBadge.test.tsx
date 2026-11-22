@@ -271,7 +271,7 @@ describe('SystemStatusBadge', () => {
       expect(onNavigate).toHaveBeenCalledWith(expect.stringContaining(':5173'))
     })
 
-    it('[REQ-364/LC-1] shows start button and calls systemManagerApi.action in PROD when frontend is stopped', async () => {
+    it('shows start button and calls systemManagerApi.action in PROD when frontend is stopped', async () => {
       const actionSpy = vi.spyOn(systemManagerApi, 'action').mockResolvedValue({ status: 'ok', action: 'start' })
       const stoppedManager: ManagerStatus = {
         ...manager,
@@ -298,7 +298,7 @@ describe('SystemStatusBadge', () => {
       actionSpy.mockRestore()
     })
 
-    it('[REQ-364/LC-2] disables action button while lifecycle action is in flight', async () => {
+    it('disables action button while lifecycle action is in flight', async () => {
       let resolveAction!: (val: unknown) => void
       const pendingPromise = new Promise((resolve) => {
         resolveAction = resolve
@@ -335,7 +335,7 @@ describe('SystemStatusBadge', () => {
       actionSpy.mockRestore()
     })
 
-    it('[REQ-364/LC-3] calls stop frontend action and navigates to prod URL in DEV mode', async () => {
+    it('[REQ-364/AC-5] calls stop frontend action and navigates to prod URL in DEV mode', async () => {
       const actionSpy = vi.spyOn(systemManagerApi, 'action').mockResolvedValue({ status: 'ok', action: 'stop' })
       const onNavigate = vi.fn()
       render(
@@ -363,7 +363,7 @@ describe('SystemStatusBadge', () => {
     })
 
     describe('Red Team Scenarios (RT-1 ~ RT-3)', () => {
-      it('[REQ-364/RT-1] preserves complex URL parameters, queries, and hashes during switch URL generation', () => {
+      it('[REQ-364/AC-5] preserves complex URL parameters, queries, and hashes during switch URL generation', () => {
         const testCases = [
           {
             loc: { protocol: 'http:', hostname: '127.0.0.1', pathname: '/generate', search: '?workflow=1&model=flux', hash: '#preview' },
@@ -392,7 +392,7 @@ describe('SystemStatusBadge', () => {
         }
       })
 
-      it('[REQ-364/RT-2] dynamically reflects custom ports for all services in badge and monitor without layout distortion', () => {
+      it('[REQ-364/AC-1] dynamically reflects custom ports for all services in badge and monitor without layout distortion', () => {
         render(
           <SystemStatusBadge
             upstream={upstream}
@@ -415,7 +415,7 @@ describe('SystemStatusBadge', () => {
         expect(screen.getByTestId('service-status-Manager').textContent).toContain('(:8999)')
       })
 
-      it('[REQ-364/RT-3] recovers from ServerManager action errors gracefully and disables controls when managerAvailable is false', async () => {
+      it('recovers from ServerManager action errors gracefully and disables controls when managerAvailable is false', async () => {
         const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
         const actionSpy = vi.spyOn(systemManagerApi, 'action').mockRejectedValue(new Error('Network error 500'))
         const stoppedManager: ManagerStatus = {

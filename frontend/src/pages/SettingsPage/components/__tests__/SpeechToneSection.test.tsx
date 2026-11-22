@@ -300,4 +300,63 @@ describe('SpeechToneSection', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '新規口調プリセット作成' })).not.toBeInTheDocument())
     expect(body).toEqual({ name: '新規', prompt: '口調', sort_order: 0 })
   })
+
+  it('[REQ-381/AC-10] 375px: tone edit Cancel keeps draft local until explicit Save', async () => {
+    const putBodies: unknown[] = []
+    server.use(http.put(`${api}/17`, async ({ request }) => {
+      const body = await request.json()
+      putBodies.push(body)
+      return HttpResponse.json({ ...preset, ...(body as object) })
+    }))
+    mountRealTone()
+    const dialog = await openEdit()
+    fireEvent.change(within(dialog).getByPlaceholderText('例: ツンデレ風, お嬢様風'), { target: { value: '更新した口調' } })
+    expect(putBodies).toHaveLength(0)
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'キャンセル' }))
+    expect(putBodies).toHaveLength(0)
+
+    const editAgain = await openEdit()
+    fireEvent.change(within(editAgain).getByPlaceholderText('例: ツンデレ風, お嬢様風'), { target: { value: '更新した口調' } })
+    fireEvent.click(within(editAgain).getByRole('button', { name: '保存' }))
+    await waitFor(() => expect(putBodies).toHaveLength(1))
+    expect(putBodies[0]).toMatchObject({ name: '更新した口調', prompt: preset.prompt })
+  })
+
+  it('[REQ-381/AC-10] 375x812: simulated visualViewport keeps tone footer above the keyboard boundary', async () => {
+    let writeCount = 0
+    server.use(http.post(api, () => {
+      writeCount += 1
+      return HttpResponse.json({ ...preset, id: 19 })
+    }))
+    originalVisualViewportDescriptor = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    const visualViewport = Object.assign(new EventTarget(), { height: 812, offsetTop: 0 })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: visualViewport })
+
+    mountRealTone()
+    fireEvent.click(await screen.findByRole('button', { name: /プリセット追加/ }))
+    const dialog = screen.getByRole('dialog', { name: '新規口調プリセット作成' })
+    const promptInput = dialog.querySelector('textarea[required]') as HTMLTextAreaElement
+    promptInput.focus()
+
+    visualViewport.height = 450
+    visualViewport.offsetTop = 362
+    visualViewport.dispatchEvent(new Event('resize'))
+
+    const backdrop = dialog.closest('.speech-tone-preset-modal-backdrop') as HTMLElement
+    expect(backdrop).toHaveStyle({
+      '--speech-tone-visual-viewport-height': '450px',
+      '--speech-tone-visual-viewport-offset': '362px',
+    })
+    expect(dialog).toHaveStyle({
+      '--speech-tone-visual-viewport-height': '450px',
+      '--speech-tone-modal-max-height': 'min(85dvh, 450px)',
+    })
+    const cancel = within(dialog).getByRole('button', { name: 'キャンセル' })
+    const save = within(dialog).getByRole('button', { name: '保存' })
+    expect(cancel).toBeVisible()
+    expect(save).toBeVisible()
+    expect(cancel.parentElement).toHaveClass('shrink-0')
+    expect(writeCount).toBe(0)
+  })
 })

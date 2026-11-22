@@ -860,6 +860,44 @@ describe('REQ-346 header expand action overlay contract', () => {
     expect(document.querySelectorAll('[data-header-menu-panel]')).toHaveLength(1)
   })
 
+  // Transferred from the harness E2E: state transitions that need no real layout.
+  it('[REQ-346/AC-4] 連続トグル10回後にパネルは1つ以下', () => {
+    stubGeometry({ vw: 1280, vh: 800 })
+    renderHeaderWithAction('A1')
+    for (const spec of EXPAND_ACTIONS) {
+      for (let i = 0; i < 10; i++) fireEvent.click(triggerOf(spec))
+      expect(document.querySelectorAll('[data-header-menu-panel]').length).toBeLessThanOrEqual(1)
+    }
+  })
+
+  it('別アクションを開くと前のアクションが閉じる', () => {
+    stubGeometry({ vw: 1280, vh: 800 })
+    render(
+      <MemoryRouter>
+        <PageHeader title="Switch" actions={<FutureTallAction />} />
+      </MemoryRouter>,
+    )
+    const kebab = EXPAND_ACTIONS[1]
+    const futureBtn = screen.getByTestId('future-action-btn')
+    fireEvent.click(futureBtn)
+    expect(screen.getByTestId('future-action-panel')).toBeInTheDocument()
+    fireEvent.pointerDown(triggerOf(kebab))
+    fireEvent.click(triggerOf(kebab))
+    expect(screen.queryByTestId('future-action-panel')).toBeNull()
+    expect(panelOf(kebab)).not.toBeNull()
+    fireEvent.pointerDown(futureBtn)
+    fireEvent.click(futureBtn)
+    expect(panelOf(kebab)).toBeNull()
+    expect(screen.getByTestId('future-action-panel')).toBeInTheDocument()
+  })
+
+  it('[REQ-412/AC-7] the free-memory section is the last item of the mobile overlay', () => {
+    stubGeometry({ vw: 375, vh: 360 })
+    renderHeaderWithAction('A3')
+    const overlay = openExpand(EXPAND_ACTIONS[2])
+    expect(overlay.lastElementChild?.getAttribute('data-testid')).toBe('resource-free-memory')
+  })
+
   it('[REQ-346/AC-6] unmount while open leaves no body-level panel or listener', () => {
     stubGeometry({ vw: 1280, vh: 360 })
     const { unmount } = renderHeaderWithAction('A2')

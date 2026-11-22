@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { DESKTOP, MOBILE } from './support/viewports'
 
 const WORKFLOW_LIST = [{ id: 1, name: 'W1', created_at: '2026-01-01T00:00:00Z' }]
 const WORKFLOW = {
@@ -64,7 +65,7 @@ async function stubApi(page: Page): Promise<void> {
   })
 }
 
-async function openGenerate(page: Page, width: number, height: number): Promise<void> {
+async function openGenerate(page: Page, viewport: { width: number; height: number }): Promise<void> {
   await page.addInitScript(({ images }) => {
     localStorage.clear()
     localStorage.setItem('prompt-surgeon-workflow-id', '1')
@@ -76,7 +77,7 @@ async function openGenerate(page: Page, width: number, height: number): Promise<
     } catch {}
   }, { images: [HISTORY_URL] })
   await stubApi(page)
-  await page.setViewportSize({ width, height })
+  await page.setViewportSize(viewport)
   await page.goto('/')
   await expect(page.locator('#workflow-actions-btn')).toBeVisible()
 }
@@ -84,8 +85,8 @@ async function openGenerate(page: Page, width: number, height: number): Promise<
 test.describe('Generate image param field', () => {
   test.setTimeout(30000)
 
-  test('[REQ-427/AC-3] 360x780: image field fits viewport, buttons are 44px+, picker opens as bottom sheet', async ({ page }) => {
-    await openGenerate(page, 360, 780)
+  test('[REQ-427/AC-3] 375x667: image field fits viewport, buttons are 44px+, picker opens as bottom sheet', { tag: '@critical' }, async ({ page }) => {
+    await openGenerate(page, MOBILE)
     await page.getByRole('button', { name: 'パラメータ' }).click()
     const field = page.getByTestId('image-param-ref_image').filter({ visible: true })
     await expect(field).toBeVisible()
@@ -111,11 +112,11 @@ test.describe('Generate image param field', () => {
     await expect(dialog).toBeVisible()
     const dbox = await dialog.boundingBox()
     expect(dbox).not.toBeNull()
-    expect(Math.abs(dbox!.y + dbox!.height - 780)).toBeLessThanOrEqual(2)
+    expect(Math.abs(dbox!.y + dbox!.height - MOBILE.height)).toBeLessThanOrEqual(2)
   })
 
-  test('[REQ-427/AC-3] 1280x800: image field with placeholder is visible, picker opens as centered dialog', async ({ page }) => {
-    await openGenerate(page, 1280, 800)
+  test('[REQ-427/AC-3] 1280x800: image field with placeholder is visible, picker opens as centered dialog', { tag: '@critical' }, async ({ page }) => {
+    await openGenerate(page, DESKTOP)
     const field = page.getByTestId('image-param-ref_image').filter({ visible: true })
     await expect(field).toBeVisible()
     await expect(field.getByText('未指定')).toBeVisible()
@@ -126,8 +127,8 @@ test.describe('Generate image param field', () => {
     const dbox = await dialog.boundingBox()
     expect(dbox).not.toBeNull()
     const centerX = dbox!.x + dbox!.width / 2
-    expect(Math.abs(centerX - 640)).toBeLessThanOrEqual(4)
-    expect(dbox!.y + dbox!.height).toBeLessThan(800 - 4)
+    expect(Math.abs(centerX - DESKTOP.width / 2)).toBeLessThanOrEqual(4)
+    expect(dbox!.y + dbox!.height).toBeLessThan(DESKTOP.height - 4)
     expect(dbox!.y).toBeGreaterThan(0)
   })
 })

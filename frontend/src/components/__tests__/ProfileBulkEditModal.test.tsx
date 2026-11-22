@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ProfileBulkEditModal, computeCommonTags, computeCommonLoras } from '../ProfileBulkEditModal';
 import type { WorkflowPreset, MappingMaster, ParamTypeMaster, Lora } from '../../api/types';
-import { lorasApi } from '../../api/client';
+import { lorasApi, workflowPresetsApi } from '../../api/client';
+import { computePresetPatch } from '../../pages/GeneratePage/services/presetBulkPatcher';
 
 const renderWithClient = (ui: React.ReactElement) => {
   const queryClient = new QueryClient({
@@ -1218,5 +1219,66 @@ describe('ProfileBulkEditModal image role (REQ-427)', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('[REQ-427/AC-8] chosen image shows a thumbnail and applying to 2 presets sends 2 PUTs with the same token', async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/snapshots') && method === 'GET') {
+        return jsonRes(200, [{ id: 7, image_path: '/view?filename=s.png', thumbnail_path: '/view?filename=s.png' }]);
+      }
+      if (url.startsWith('/api/ref-images') && method === 'POST') {
+        return jsonRes(201, readOf('a'));
+      }
+      const putMatch = /^\/api\/workflow-presets\/(\d+)$/.exec(url);
+      if (putMatch && method === 'PUT') {
+        const id = Number(putMatch[1]);
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        return jsonRes(200, { id, ...body, updated_at: '2026-01-01T00:01:00Z' });
+      }
+      return jsonRes(200, []);
+    });
+
+    const onApply = vi.fn(async (payload) => {
+      const targetIds = payload.targetPresetIds ?? presets.map((p) => p.id);
+      await Promise.all(
+        presets
+          .filter((p) => targetIds.includes(p.id))
+          .map((p) => workflowPresetsApi.update(p.id, computePresetPatch(p, payload)))
+      );
+    });
+
+    mount(onApply);
+    fireEvent.click(screen.getByLabelText('Reference Image'));
+    fireEvent.click(screen.getByRole('button', { name: '履歴/スナップショットから選択' }));
+    await screen.findByRole('dialog', { name: '参照画像を選択' });
+    fireEvent.click(screen.getByRole('tab', { name: 'スナップショット' }));
+    const snapshotTile = await screen.findByTestId('ref-picker-snapshot-7');
+    fireEvent.click(snapshotTile);
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '参照画像を選択' })).not.toBeInTheDocument());
+    const thumb = screen.getByAltText('選択中の参照画像');
+    expect(thumb).toBeInTheDocument();
+    expect(thumb.getAttribute('src')).toBe(`/api/ref-images/${idOf('a')}/thumbnail`);
+
+    fireEvent.click(screen.getByRole('button', { name: /件に適用/ }));
+    fireEvent.click(screen.getByRole('button', { name: '適用する' }));
+
+    await waitFor(() => {
+      const putCalls = fetchMock.mock.calls.filter(
+        ([u, init]) => typeof u === 'string' && /^\/api\/workflow-presets\/\d+$/.test(u) && init?.method === 'PUT'
+      );
+      expect(putCalls).toHaveLength(2);
+    });
+
+    const putCalls = fetchMock.mock.calls.filter(
+      ([u, init]) => typeof u === 'string' && /^\/api\/workflow-presets\/\d+$/.test(u) && init?.method === 'PUT'
+    );
+    expect(putCalls.map(([u]) => u).sort()).toEqual(['/api/workflow-presets/1', '/api/workflow-presets/2']);
+    for (const [, init] of putCalls) {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      expect(body.param_values?.ref_image).toBe(tokenOf('a'));
+    }
   });
 });

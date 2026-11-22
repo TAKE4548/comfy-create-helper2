@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
 import { Clock } from 'lucide-react'
 import { PageHeader } from '../PageHeader'
@@ -94,5 +94,19 @@ describe('Common PageHeader component', () => {
     expect(root.className).toContain('border-b')
     expect(root.className).toContain('bg-surface')
     expect(root.className).toContain('extra')
+  })
+
+  it('[REQ-346/AC-4] opening the header menu while the A4 card is open leaves only one body-level panel', () => {
+    render(<PageHeader title="Workflows" />)
+    fireEvent.mouseEnter(screen.getByTestId('resource-hover-monitor'))
+    expect(screen.getByTestId('resource-hover-card')).toBeTruthy()
+    // A real click on the kebab button is preceded by pointerdown/mousedown, which closes the outside A4 card.
+    const kebab = screen.getByTestId('header-kebab-menu-button')
+    fireEvent.pointerDown(kebab)
+    fireEvent.mouseDown(kebab)
+    fireEvent.mouseLeave(screen.getByTestId('resource-hover-monitor'))
+    fireEvent.click(kebab)
+    expect(document.querySelectorAll('[data-header-menu-panel]')).toHaveLength(1)
+    expect(screen.queryByTestId('resource-hover-card')).toBeNull()
   })
 })

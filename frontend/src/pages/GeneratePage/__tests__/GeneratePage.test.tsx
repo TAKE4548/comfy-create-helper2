@@ -252,6 +252,74 @@ describe('GeneratePage Component & State Integration', () => {
     expect(uploadOption).not.toHaveTextContent(/^\s*\+/);
   });
 
+  describe('Desktop reel and history pane (REQ-436 migrated from E2E)', () => {
+    const reelImages = Array.from({ length: 8 }, (_, i) => `/view?filename=img${i + 1}.png`);
+    const seedReelImages = () => {
+      useGenerationStore.setState({
+        filterOwnSession: true,
+        batchImages: reelImages,
+        comfyHistoryImages: reelImages,
+        selectedImg: reelImages[0],
+      } as any);
+    };
+
+    it('[REQ-372/AC-14] Desktop: persistent preview remains intact on desktop', async () => {
+      seedReelImages();
+      renderPage();
+
+      expect(await screen.findByTestId('generate-parallel-preview')).toBeVisible();
+      expect(screen.queryByTestId('mobile-main-preview')).not.toBeInTheDocument();
+    });
+
+    it('[REQ-383/AC-12] Desktop: tile click opens HistoryModalPreview and Escape closes it', async () => {
+      seedReelImages();
+      // Warm the lazily hosted modal chunk so its first dynamic import does not depend on render timing.
+      await import('../../../components/HistoryModalPreview');
+      const { baseElement } = renderPage();
+      const reel = await screen.findByTestId('generate-reel-viewport');
+
+      const firstTile = reel.querySelector<HTMLElement>('[data-generate-reel-tile="true"]');
+      expect(firstTile).not.toBeNull();
+      fireEvent.click(within(firstTile as HTMLElement).getByRole('button'));
+
+      await waitFor(() => {
+        expect(baseElement.querySelector('.modal-backdrop.flex.flex-col')).toBeInTheDocument();
+      }, { timeout: 4000 });
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      await waitFor(() => {
+        expect(baseElement.querySelector('.modal-backdrop.flex.flex-col')).not.toBeInTheDocument();
+      });
+    });
+
+    it('[REQ-383/AC-13] Desktop: preserves history bulk actions and snapshot tab switching in desktop history pane', async () => {
+      seedReelImages();
+      const { baseElement } = renderPage();
+      await screen.findByTestId('generate-reel-viewport');
+
+      fireEvent.click(baseElement.querySelector('[data-generate-reel-history-toggle="true"]') as HTMLElement);
+      const historyPane = baseElement.querySelector<HTMLElement>('[data-generate-reel-history-pane="true"]') as HTMLElement;
+      expect(historyPane).toBeInTheDocument();
+
+      fireEvent.click(within(historyPane).getByRole('button', { name: /スナップショット/ }));
+      expect(within(historyPane).getByText('No snapshots available for this workflow.')).toBeVisible();
+
+      fireEvent.click(within(historyPane).getByRole('button', { name: /^履歴/ }));
+      const thumb0 = historyPane.querySelector<HTMLElement>('#thumb-0') as HTMLElement;
+      expect(thumb0).toBeInTheDocument();
+
+      fireEvent.click(thumb0, { ctrlKey: true });
+      fireEvent.click(within(historyPane).getByText('すべて選択'));
+      expect(within(historyPane).getByText('8枚選択中')).toBeVisible();
+
+      fireEvent.click(within(historyPane).getByText('選択解除'));
+      expect(within(historyPane).getByText('0枚選択中')).toBeVisible();
+
+      fireEvent.click(within(historyPane).getByLabelText('選択モード終了'));
+      expect(within(historyPane).queryByText('0枚選択中')).not.toBeInTheDocument();
+    });
+  });
+
   it('[REQ-112/AC-2] toggles workflow actions menu when workflow actions button is clicked', async () => {
     renderPage();
     const actionsBtn = await screen.findByTitle('ワークフロー設定');

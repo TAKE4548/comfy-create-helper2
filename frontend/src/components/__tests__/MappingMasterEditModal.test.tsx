@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
@@ -807,6 +807,181 @@ describe('MappingMasterEditModal common bottom-sheet Modal', () => {
       db.masters[100].input_type = 'image'
       await renderEdit()
       expect(inputTypeSelect().value).toBe('image')
+    })
+  })
+
+  describe('[REQ-419] responsive master edit parity', () => {
+    function setupSharedMasterDb() {
+      db = {
+        nextId: 1000,
+        ruleSets: [
+          { id: 5, name: 'Steps RuleSet', entries: [{ id: 50, rule_set_id: 5, class_type: 'KSampler', param_name: 'steps', priority: 1 }] },
+        ],
+        selectors: [
+          { id: 1, name: 'Main Selector', patterns: [{ id: 20, selector_id: 1, pattern: 'main', match_type: 'exact', priority: 1 }] },
+          { id: 2, name: 'Rough Selector', patterns: [{ id: 21, selector_id: 2, pattern: 'rough', match_type: 'contains', priority: 1 }] },
+        ],
+        masters: {
+          2: {
+            id: 2,
+            base_key: 'steps',
+            name: 'Steps',
+            input_type: 'int',
+            group_id: null,
+            default_enabled: true,
+            variants: [
+              { id: 21, master_id: 2, stage_id: 1, role: 'steps', rs: 5, ns: null, enabled: true },
+              { id: 22, master_id: 2, stage_id: 3, role: 'steps_rough', rs: 5, ns: 2, enabled: true },
+            ],
+          },
+          3: {
+            id: 3,
+            base_key: 'cfg_other',
+            name: 'CFG Other',
+            input_type: 'float',
+            group_id: null,
+            default_enabled: true,
+            variants: [{ id: 31, master_id: 3, stage_id: 1, role: 'cfg_other', rs: 5, ns: 1, enabled: true }],
+          },
+        },
+      }
+      calls.atomicSave = []
+      calls.definitionWrites = 0
+      calls.scanPreview = []
+      installHandlers()
+      const cand = (id: string, label: 'exact' | 'contains' | 'no_selector') => ({
+        node_id: id,
+        node_title: `KSampler ${id}`,
+        class_type: 'KSampler',
+        input_name: 'steps',
+        stage_rank: label === 'exact' ? 1 : label === 'contains' ? 2 : 3,
+        stage_label: label,
+        entry_priority: 1,
+        pattern_priority: 1,
+      })
+      server.use(
+        http.get('/api/workflows', () => HttpResponse.json([{ id: 1, name: 'wf-e2e', created_at: '2026-01-01T00:00:00Z' }])),
+        http.post('/api/mapping-masters/scan-preview', async ({ request }) => {
+          const body = (await request.json()) as ScanPreviewRequest
+          calls.scanPreview.push(body)
+          return HttpResponse.json({
+            workflow_id: body.workflow_id,
+            results: body.variants.map((v) => {
+              const base = {
+                client_key: v.client_key,
+                variant_id: Number(v.client_key.replace(/^v:/, '')) || null,
+                stage_id: v.stage_id,
+                stage_key: v.stage_id === 1 ? 'main' : 'rough',
+                role: v.role,
+                is_enabled: v.is_enabled,
+              }
+              if (v.client_key === 'v:21') {
+                return { ...base, status: 'ok', confirmed: cand('1', 'no_selector'), candidates: [cand('1', 'no_selector')] }
+              }
+              if (v.client_key === 'v:22') {
+                return { ...base, status: 'duplicated', confirmed: null, candidates: [cand('2', 'contains'), cand('3', 'contains')] }
+              }
+              return { ...base, status: 'not_found', confirmed: null, candidates: [] }
+            }),
+          })
+        }),
+      )
+    }
+
+    function normalizeSequence(atomic: MasterAtomicSaveRequest[], previews: ScanPreviewRequest[]): string[] {
+      const atomicStrings = atomic.map((body) => {
+        let text = JSON.stringify(body)
+        const refs = [...body.rule_sets, ...body.selectors].map((op) => op.ref)
+        refs.forEach((ref, i) => {
+          text = text.split(JSON.stringify(ref)).join(JSON.stringify(`<ref${i}>`))
+        })
+        return `POST /mapping-masters/2/atomic-save ${text}`
+      })
+      const previewStrings = previews.map((body) => `POST /mapping-masters/scan-preview ${JSON.stringify(body)}`)
+      return [...atomicStrings, ...previewStrings]
+    }
+
+    async function runMasterEditFlow(width: number): Promise<string[]> {
+      cleanup()
+      queryClient.clear()
+      setupSharedMasterDb()
+      const origInnerWidth = window.innerWidth
+      Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width })
+      vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+        matches: width < 768 && query.includes('max-width'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })))
+
+      try {
+        const first = await renderEdit(2)
+        const rough = rowOf('Rough')
+        const selectorSelect = within(rough).getByLabelText('Rough のNodeSelector') as HTMLSelectElement
+        fireEvent.change(selectorSelect, { target: { value: '' } })
+        expect(selectorSelect.value).toBe('')
+
+        fireEvent.click(within(rough).getByRole('button', { name: 'Rough のRuleSetを編集' }))
+        fireEvent.click(within(rough).getByRole('button', { name: 'Entryを追加' }))
+        fireEvent.change(within(rough).getByLabelText('Entry 2 のclass_type'), { target: { value: 'KSampler' } })
+        fireEvent.change(within(rough).getByLabelText('Entry 2 のparam_name'), { target: { value: 'cfg' } })
+        fireEvent.click(within(rough).getByRole('button', { name: '編集を閉じる' }))
+
+        fireEvent.click(saveButton())
+        const choice = screen.getByRole('alertdialog')
+        expect(within(choice).getByText('cfg_other')).toBeVisible()
+        expect(within(choice).getByText('steps')).toBeVisible()
+        expect(calls.atomicSave).toHaveLength(0)
+
+        fireEvent.click(within(choice).getByRole('button', { name: '複製してこのVariantだけ変更' }))
+        await waitFor(() => expect(calls.atomicSave).toHaveLength(1))
+        expect(calls.definitionWrites).toBe(0)
+        const saved = calls.atomicSave[0]
+        expect(saved.rule_sets.some((op) => op.op === 'update' && op.id === 5)).toBe(false)
+        const created = saved.rule_sets.filter((op) => op.op === 'create')
+        expect(created.map((op) => op.name)).toEqual(['Steps RuleSet (steps_rough)'])
+        const v22 = saved.variants.find((v) => v.id === 22)!
+        const v21 = saved.variants.find((v) => v.id === 21)!
+        expect(v22.rule_set).toEqual({ ref: created[0].ref })
+        expect(v22.selector).toBeNull()
+        expect(v21.rule_set).toEqual({ id: 5 })
+
+        first.unmount()
+        queryClient.clear()
+        await renderEdit(2)
+        const wfSelect = await screen.findByLabelText('プレビュー対象ワークフロー')
+        await waitFor(() => expect(wfSelect.querySelectorAll('option')).toHaveLength(1))
+        fireEvent.change(wfSelect, { target: { value: '1' } })
+        fireEvent.click(screen.getByRole('button', { name: 'プレビュー実行' }))
+        await waitFor(() => expect(calls.scanPreview).toHaveLength(1))
+
+        const mainResult = await screen.findByTestId('scan-preview-result-v:21')
+        const roughResult = screen.getByTestId('scan-preview-result-v:22')
+        expect(mainResult).toBeVisible()
+        expect(within(mainResult).getAllByText('セレクタなし')[0]).toBeVisible()
+        expect(within(roughResult).getByText(/^duplicated/)).toBeVisible()
+        expect(within(roughResult).getAllByText('部分一致')[0]).toBeVisible()
+
+        return normalizeSequence(calls.atomicSave, calls.scanPreview)
+      } finally {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: origInnerWidth })
+        vi.unstubAllGlobals()
+      }
+    }
+
+    it('[REQ-419/AC-11] [REQ-419/AC-12] 375px: master edit sheet supports variant switch, shared choice and preview', async () => {
+      const sequence = await runMasterEditFlow(375)
+      expect(sequence).toHaveLength(2)
+    })
+
+    it('[REQ-419/AC-11] 1280px: same operations send the same requests', async () => {
+      const desktop = await runMasterEditFlow(1280)
+      const mobile = await runMasterEditFlow(375)
+      expect(desktop).toEqual(mobile)
     })
   })
 })
