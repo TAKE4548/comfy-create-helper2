@@ -680,14 +680,17 @@ describe('LoRAsPage Component', () => {
       expect(mobileArea.textContent).not.toContain('Character')
     })
 
-    it('[REQ-376/AC-7] applies centering classes to ImageCarousel for mobile thumbnail alignment', async () => {
+    it('[REQ-376/AC-7] applies centering classes to ImageCarousel for breakpoint-independent thumbnail alignment', async () => {
       renderComponent()
       await waitFor(() => expect(document.getElementById('lora-card-1')).toBeInTheDocument())
       const card = document.getElementById('lora-card-1')!
       const carousel = card.querySelector('[data-testid="image-carousel"]')!
-      expect(carousel.className).toContain('justify-center')
-      expect(carousel.className).toContain('max-md:[&>[data-testid=image-carousel-frame]]:left-1/2')
-      expect(carousel.className).toContain('max-md:[&>[data-testid=image-carousel-frame]]:-translate-x-1/2')
+      const frame = card.querySelector('[data-testid="image-carousel-frame"]')!
+      expect(carousel).toHaveClass('justify-center')
+      expect(carousel.className).not.toContain('max-md:')
+      expect(frame).toBeInTheDocument()
+      expect(frame.className).not.toContain('absolute')
+      expect(frame.className).not.toContain('left-0')
     })
 
     it('[REQ-376/AC-8] keeps triggers, strength, and file path accessible via detail modal on card click', async () => {
@@ -785,6 +788,80 @@ describe('LoRAsPage Component', () => {
       expect(desktopArea).toHaveClass('overflow-y-auto', 'custom-scrollbar')
       expect(desktopArea.querySelector('#copy-trigger-101')).toBeInTheDocument()
       expect(desktopArea.querySelector('#lora-path-1')).toBeInTheDocument()
+    })
+
+    it('[REQ-439/AC-1] keeps drag handle unobstructed by ImageCarousel overlay on thumbnail-equipped LoRA card', async () => {
+      renderComponent()
+      await waitFor(() => expect(document.getElementById('lora-card-1')).toBeInTheDocument())
+      const card = document.getElementById('lora-card-1')!
+      const dragHandle = within(card).getByRole('button', { name: '並び替えハンドル' })
+      expect(dragHandle).toHaveClass('z-20', 'touch-none')
+
+      const editBtn = document.getElementById('lora-edit-1')!
+      const overlayWrapper = editBtn.parentElement!
+      expect(overlayWrapper).toHaveClass('pointer-events-none', '[&>*]:pointer-events-auto')
+
+      fireEvent.click(dragHandle)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('[REQ-439/AC-2] keeps edit, delete, hover scrubbing, and card click non-conflicting on thumbnail-equipped LoRA card', async () => {
+      const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => true)
+      vi.mocked(lorasApi.list).mockResolvedValueOnce([
+        {
+          ...MOCK_LORAS[0],
+          snapshot_paths: ['/thumbnails/alpha-1.webp', '/thumbnails/alpha-2.webp'],
+        },
+        MOCK_LORAS[1],
+      ])
+      renderComponent()
+      await waitFor(() => expect(document.getElementById('lora-card-1')).toBeInTheDocument())
+
+      const card = document.getElementById('lora-card-1')!
+      const carousel = within(card).getByTestId('image-carousel')
+      const editBtn = document.getElementById('lora-edit-1')!
+      const deleteBtn = document.getElementById('lora-delete-1')!
+
+      expect(editBtn).toHaveClass('pointer-events-auto')
+      expect(deleteBtn).toHaveClass('pointer-events-auto')
+
+      // Hover scrubbing changes preview image without opening detail modal
+      fireEvent.mouseEnter(carousel)
+      fireEvent.mouseEnter(within(card).getByTestId('image-carousel-scrub-1'))
+      expect(carousel.querySelector('img')).toHaveAttribute('src', '/thumbnails/alpha-1.webp')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      // Edit button opens detail modal in editing mode
+      fireEvent.click(editBtn)
+      const editDialog = await screen.findByRole('dialog')
+      expect(within(editDialog).getByText('Edit LoRA Model')).toBeInTheDocument()
+      fireEvent.click(within(editDialog).getByRole('button', { name: 'Close LoRA details' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      // Delete button triggers delete without opening detail modal
+      fireEvent.click(deleteBtn)
+      expect(confirmSpy).toHaveBeenCalledWith('Delete this LoRA?')
+      await waitFor(() => expect(lorasApi.delete).toHaveBeenCalledWith(1))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      // Card click opens detail modal in view mode
+      fireEvent.click(card)
+      const viewDialog = await screen.findByRole('dialog')
+      expect(within(viewDialog).getByText('LoRA Model Details')).toBeInTheDocument()
+    })
+
+    it('[REQ-439/AC-3] removes max-md-only centering hack and centers thumbnail frame across breakpoints', async () => {
+      renderComponent()
+      await waitFor(() => expect(document.getElementById('lora-card-1')).toBeInTheDocument())
+      const card = document.getElementById('lora-card-1')!
+      const carousel = within(card).getByTestId('image-carousel')
+      const frame = within(card).getByTestId('image-carousel-frame')
+
+      expect(carousel).toHaveClass('justify-center', 'items-start')
+      expect(carousel.className).not.toContain('max-md:')
+      expect(frame.className).not.toContain('left-0')
+      expect(frame.className).not.toContain('absolute')
+      expect(frame.className).not.toContain('-translate-x-1/2')
     })
   })
 })

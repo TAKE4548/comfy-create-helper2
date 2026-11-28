@@ -532,19 +532,19 @@ export function LoRAsPage() {
               thumbnailPath={lora.thumbnail_path}
               snapshotPaths={lora.snapshot_paths}
               alt={lora.model_name}
-              className="w-full shrink-0 flex justify-center max-md:[&>[data-testid=image-carousel-frame]]:left-1/2 max-md:[&>[data-testid=image-carousel-frame]]:-translate-x-1/2 max-md:[&.justify-start]:justify-center"
+              className="w-full shrink-0"
               imageAspectRatio={numericRatio}
               imageAreaFraction={0.58}
             >
               <button id={`lora-edit-${lora.id}`} onClick={(e) => { e.stopPropagation(); setDetailInitialEditing(true); setSelectedLoraForDetail(lora) }}
                 aria-label={`LoRA編集 ${lora.model_name}`}
-                className="absolute top-1 right-[50px] min-h-[44px] min-w-[44px] flex items-center justify-center md:top-2 md:right-8 md:min-h-0 md:min-w-0 md:p-1 lg:opacity-0 lg:group-hover:opacity-100 opacity-100 transition-opacity rounded-md bg-surface/80 text-zinc-400 hover:bg-accent-green/20 hover:text-accent-green">
+                className="absolute top-1 right-[50px] min-h-[44px] min-w-[44px] flex items-center justify-center md:top-2 md:right-8 md:min-h-0 md:min-w-0 md:p-1 lg:opacity-0 lg:group-hover:opacity-100 opacity-100 transition-opacity rounded-md bg-surface/80 text-zinc-400 hover:bg-accent-green/20 hover:text-accent-green pointer-events-auto">
                 <Pencil size={13} />
               </button>
               <button id={`lora-delete-${lora.id}`}
                 onClick={(e) => { e.stopPropagation(); if (confirm('Delete this LoRA?')) deleteLora.mutate(lora.id) }}
                 aria-label={`LoRA削除 ${lora.model_name}`}
-                className="absolute top-1 right-1 min-h-[44px] min-w-[44px] flex items-center justify-center md:top-2 md:right-2 md:min-h-0 md:min-w-0 md:p-1 lg:opacity-0 lg:group-hover:opacity-100 opacity-100 transition-opacity rounded-md bg-surface/80 text-red-400 hover:bg-red-500/20">
+                className="absolute top-1 right-1 min-h-[44px] min-w-[44px] flex items-center justify-center md:top-2 md:right-2 md:min-h-0 md:min-w-0 md:p-1 lg:opacity-0 lg:group-hover:opacity-100 opacity-100 transition-opacity rounded-md bg-surface/80 text-red-400 hover:bg-red-500/20 pointer-events-auto">
                 <Trash2 size={13} />
               </button>
             </ImageCarousel>

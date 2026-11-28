@@ -8,12 +8,12 @@
 | 項目 | 件数 | 備考 |
 |---|---|---|
 | Backend テストファイル数 | 81 | `backend/tests/**/*.py` |
-| Frontend テストファイル数 | 273 | `frontend/src/**/*.{test,spec}.{ts,tsx}` |
-| 抽出テストケース総数 | 3775 | Python 関数 + TS it/test |
-| PBI 紐づけありテスト数 | 1475 | `REQ-xxx` 関連 |
-| PBI 紐づけなしテスト数 | 2300 | 汎用ユニット・ガバナンステスト (AC-15準拠) |
+| Frontend テストファイル数 | 276 | `frontend/src/**/*.{test,spec}.{ts,tsx}` |
+| 抽出テストケース総数 | 3785 | Python 関数 + TS it/test |
+| PBI 紐づけありテスト数 | 1512 | `REQ-xxx` 関連 |
+| PBI 紐づけなしテスト数 | 2273 | 汎用ユニット・ガバナンステスト (AC-15準拠) |
 | ファイル名規約違反数 (AC-1) | 0 | `req\d+` をパスに含むファイル |
-| テスト名規約違反数 (AC-15) | 24 | `[REQ-xxx/AC-n]` 未準拠 |
+| テスト名規約違反数 (AC-15) | 0 | `[REQ-xxx/AC-n]` 未準拠 |
 
 ## 2. ファイル名規約違反一覧 (移行対象: AC-1)
 
@@ -149,13 +149,13 @@
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/generateSnapshotRestore.spec.ts` | [REQ-265/AC-5] Desktop: opens SnapshotRestoreModal from dedicated button and snapshot card, previews details, and restores preset | AC-5 | PASS |
-| `frontend/e2e/generateSnapshotRestore.spec.ts` | [REQ-265/AC-6] Mobile (390x844): dedicated button fits without horizontal overflow and restores snapshot via sheet modal | AC-6 | PASS |
+| `frontend/e2e/generateSnapshotRestore.spec.ts` | [REQ-265/AC-6] Mobile (375x667): dedicated button fits without horizontal overflow and restores snapshot via sheet modal | AC-6 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/SnapshotRestoreModal.test.tsx` | [REQ-265/AC-3] サムネイルグリッドと選択中スナップショットの簡易プレビューを表示する | AC-3 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/SnapshotRestoreModal.test.tsx` | [REQ-265/AC-1] サムネイル選択や詳細取得のみでは onRestore を呼ばず、詳細取得失敗時は role="alert" を表示する | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/SnapshotRestoreModal.test.tsx` | [REQ-265/AC-4] 「アクティブプリセットに復元」押下時のみ onRestore(selectedId) を呼び、成功(true)時のみ onClose する。復元中は disabled かつ連打抑止する | AC-4 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/SnapshotRestoreModal.test.tsx` | [REQ-265/AC-5] 復元失敗(false)時はモーダルを閉じずにエラーを表示する | AC-5 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/SnapshotRestoreModal.test.tsx` | [REQ-265/AC-5] キャンセル・閉じる・Escape・バックドロップ押下で onRestore を呼ばず onClose する | AC-5 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/SnapshotRestoreModal.test.tsx` | [REQ-265/AC-5] Desktop: previews snapshot details and restores the preset | AC-5 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerationGallerySection.cache.test.tsx` | [REQ-265/AC-1] renders dedicated snapshot restore button only on snapshots tab and opens modal on click (desktop & mobile) | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerationGallerySection.cache.test.tsx` | [REQ-265/AC-2] calls gallery.handleSnapshotClick with snapshot id when snapshot card is clicked | AC-2 | PASS |
 
@@ -245,16 +245,7 @@
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-302/AC-1] mobile image sheet and fullscreen viewer render with elevated modal z-index | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-302/AC-6] preserves fullscreen viewer zoom, aspect ratio, and wake lock exception without regression | AC-6 | PASS |
 
-### REQ-304 (計 4 件)
-
-| ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
-|---|---|---|---|
-| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-304/AC-2] applies w-[360px] max-w-[calc(100vw-24px)] class to submenu container | AC-2 | PASS |
-| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-304/AC-2] renders translation button in submenu header | AC-2 | PASS |
-| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-304/AC-3] toggles TagChipTranslationCard when translation button is clicked | AC-3 | PASS |
-| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-304/AC-8] unmounts translation card when parent submenu is closed | AC-8 | PASS |
-
-### REQ-309 (計 58 件)
+### REQ-309 (計 56 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
@@ -312,8 +303,6 @@
 | `frontend/src/pages/GeneratePage/__tests__/GeneratePage.test.tsx` | [REQ-309/AC-4] selected-checkpoint-submitted-after-lazy-load: the checkpoint chosen in the UI is the ckpt_name sent to the batch API | AC-4 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerateModalsOverlay.test.tsx` | [REQ-309/AC-1] closed-overlay-modals-not-loaded | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerateModalsOverlay.test.tsx` | [REQ-309/AC-3] copy-dialog-and-toast-stay-synchronous | AC-3 | PASS |
-| `frontend/src/pages/GeneratePage/sections/__tests__/GenerateModalsOverlay.test.tsx` | [REQ-309/AC-3] overlay-modal-lazy-open-translation | AC-3 | PASS |
-| `frontend/src/pages/GeneratePage/sections/__tests__/GenerateModalsOverlay.test.tsx` | [REQ-309/AC-3] overlay-modal-lazy-open-translation-empty-fixture | AC-3 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerateModalsOverlay.test.tsx` | [REQ-309/AC-3] overlay-load-failure-local-alert | AC-3 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerateModalsOverlay.test.tsx` | [REQ-309/AC-3] overlay-close-while-loading | AC-3 | PASS |
 
@@ -502,8 +491,8 @@
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
 | `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-338/AC-5] applies touch-manipulation, active scale, compact hit-slop, and focus ring to TagChip | AC-5 | PASS |
-| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-338/AC-5] opens submenu when clicking chip body / hit-slop outside text | AC-5 | PASS |
-| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-338/AC-5] disables active scale and hit-slop while in editing mode | AC-5 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-338/AC-5] opens expanded panel when clicking chip body / hit-slop outside text | AC-5 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-338/AC-5] disables active scale and hit-slop while in expanded mode | AC-5 | PASS |
 | `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-338/AC-5] TagChipViewer applies compact hit-slop, touch-manipulation, and handles proximity hit snap | AC-5 | PASS |
 
 ### REQ-342 (計 1 件)
@@ -512,52 +501,20 @@
 |---|---|---|---|
 | `frontend/src/pages/DatasetStudioPage/components/__tests__/NodeRemapModal.test.tsx` | [REQ-342/AC-1] TC-COMP-03: renders candidate node options in parameter dropdown using unified format | AC-1 | PASS |
 
-### REQ-346 (計 127 件)
+### REQ-346 (計 101 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-1] A4 hover card opens below the header bottom without pushing the layout ${tag} | AC-1 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-2] A4 hover continuity: moving the real pointer from the monitor through the gap into the card keeps it open ${tag} | AC-2 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-4] A4 closes when the pointer leaves, when pressing outside, and has no click toggle ${tag} | AC-4 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-5] A4 hover card stays inside the viewport and is not covered ${tag} | AC-5 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-3] A4 hover card scrolls inside the viewport-capped height and the last row is reachable @1024x768 | AC-3 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-6] A4 recomputes after resize while hovered and is hidden below 640px @1280x800 | AC-6 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-1] A4 is not shown at 639px (A3 pill is responsible) @639x667 | AC-1 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-3] A4 auto-closes when the remaining height is below 96px @1024x768 | AC-3 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-4] rapid hover in/out ten times leaves no orphan panel @1024x768 | AC-4 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-4] opening the header menu while the A4 card is open leaves only one body-level panel @1024x768 | AC-4 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-1] ${tag}: 展開パネルはヘッダー下端+6pxに出て重ならない | AC-1 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-1] ${tag}: 開いてもヘッダー・スクロール領域が押し広げられない | AC-1 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-2] ${tag}: ヘッダー下の項目をクリックできる | AC-2 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-4] ${tag}: トリガー再押下・外側クリックで閉じる | AC-4 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-5] ${tag}: 画面内に収まり、重なり順で隠れず、末尾に到達できる | AC-5 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-3] ${a.id} @1280x${h}: maxHeight内に収まり末尾に到達できる | AC-3 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-8] future @${v.w}x${v.h}: 40項目の末尾まで到達し実クリックできる | AC-8 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-6] workflow 1280x800→375x360 リサイズ中も開いたまま末尾到達・ヘッダー下+6px | AC-6 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-6] pill 375x667→600x400 開いたまま、800x400 で閉じる(640px境界) | AC-6 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-6] future 1280x800→768x1024→375x360 連続リサイズで末尾到達・ヘッダー下+6px | AC-6 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/RedTeam] 幅320: 全アクションのパネルが左右 >= 0 かつ画面内 | - | VIOLATION |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/RedTeam] 高さ280: 全アクションで末尾到達 | - | VIOLATION |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/RedTeam] 連続トグル10回後にパネルは1つ以下 | - | VIOLATION |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/RedTeam] 別アクションを開くと前のアクションが閉じる | - | VIOLATION |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-5] A4 hover overlap @${w}: resource-hover-card がヘッダー下+6pxに出て隠れない | AC-5 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-1] Generate ${w}x${h}: workflow menu top is header bottom + 6px and does not overlap the header | AC-1 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-1] Generate 1280x800: kebab dropdown top is header bottom + 6px | AC-1 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-1] Generate ${w}x${h}: VRAM pill overlay sits below the wrapped header (header bottom + 6px) | AC-1 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-1] Generate 375x360 (red team): open menu follows header bottom when the route scrolls ${dy}px | AC-1 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-2] Generate 1280x800: clicking 名前を変更 below the header runs the action and closes the menu | AC-2 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-3] Generate 375x360: last item (ノード再スキャン) is reachable | AC-3 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-5] Generate 1280x800: kebab dropdown stays inside viewport and not covered | AC-5 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-5] Generate 375x667: VRAM overlay stays inside the viewport and its last control is not covered by bottom navigation | AC-5 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-6] Generate (same layout): resize while workflow menu is open keeps it open and last item reachable @${from}->${to} | AC-6 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-6] Generate (layout boundary 768px): crossing the boundary closes the menu and re-opening makes the last item reachable @${from}->${to} | AC-6 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-4] Generate 1280x800: toggling the trigger twice closes the menu | AC-4 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-5] Generate Desktop ${w}x${h}: A4 hover card is not covered by the preset tab bar | AC-5 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-5] Generate 700x900 (wrapped header): A4 card top is header bottom + 6px and the hover bridge carries the pointer | AC-5 | PASS |
-| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-5] Generate 375x667: A4 hover card is not shown and no hover bridge exists (A3 pill covers mobile) | AC-5 | PASS |
+| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-346/AC-2] A4 hover continuity: moving the real pointer from the monitor through the gap into the card keeps it open @1280x800 | AC-2 | PASS |
+| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-1] ${tag}: ヘッダーメニュー展開パネルの物理配置 | AC-1 | PASS |
+| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-346/AC-6] 1280x800⇔375x667 リサイズ中のパネル追従と640px境界での閉鎖 | AC-6 | PASS |
+| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-1] Generate ${DL}: ヘッダーメニューの実ルート配置 | AC-1 | PASS |
+| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-1] Generate ${ML}: ヘッダーメニューの実ルート配置 | AC-1 | PASS |
+| `frontend/e2e/headerMenuRoutes.spec.ts` | [REQ-346/AC-6] Generate: ${DL}⇔${ML} のレイアウト境界リサイズ | AC-6 | PASS |
 | `frontend/src/components/common/__tests__/PageHeader.test.tsx` | [REQ-346/AC-1] the PageHeader root element carries data-page-header-root exactly once so expand panels can anchor to the header bottom | AC-1 | PASS |
 | `frontend/src/components/common/__tests__/PageHeader.test.tsx` | [REQ-346/AC-1] the attribute matches the placement module PAGE_HEADER_ROOT_SELECTOR | AC-1 | PASS |
 | `frontend/src/components/common/__tests__/PageHeader.test.tsx` | [REQ-346/AC-1] the attribute does not change the header layout classes | AC-1 | PASS |
+| `frontend/src/components/common/__tests__/PageHeader.test.tsx` | [REQ-346/AC-4] opening the header menu while the A4 card is open leaves only one body-level panel | AC-4 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-346/AC-1] A4 hover card is a body-level fixed layer below the monitor and outside the header container | AC-1 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-346/AC-2] A4 hover continuity: moving from the monitor or bridge into the card keeps it open | AC-2 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-346/AC-3] A4 hover card height is capped by the viewport (360px) and keeps in-panel scroll | AC-3 | PASS |
@@ -567,6 +524,7 @@
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-346/AC-4] pressing another header trigger while the A4 card is open leaves only one body-level panel | AC-4 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-346/AC-8] a new header action with content taller than the header renders in a body-level layer outside the overflow-x-auto actions wrapper | AC-8 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-346/AC-4] rapid open/close/open of two different header menus does not leave two panels open | AC-4 | PASS |
+| `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-346/AC-4] 連続トグル10回後にパネルは1つ以下 | AC-4 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-346/AC-6] unmount while open leaves no body-level panel or listener | AC-6 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-346/AC-1] kebab hit-slop: the 44px button below the 28px wrapper keeps the panel below the button | AC-1 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-346/AC-2] A4 bridge spans the monitor bottom to the card top, lives outside the header, and keeps hover across the portal | AC-2 | PASS |
@@ -603,6 +561,8 @@
 | `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-5] align start clamps left to viewport right edge limit (375x667, panel 240) | AC-5 | PASS |
 | `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-5] align end aligns panel right edge to anchor right (375x667, panel 240) | AC-5 | PASS |
 | `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-3] maxHeight follows viewport height (height 360) | AC-3 | PASS |
+| `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-5] 幅320: 全アクションのパネルが左右 >= 0 かつ画面内 | AC-5 | PASS |
+| `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-3] 高さ280: 全アクションで maxHeight が画面内に収まりスクロール可能になる | AC-3 | PASS |
 | `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-6] zero rect is not treated as offscreen (jsdom getBoundingClientRect) | AC-6 | PASS |
 | `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-5] Red Team: align end with anchor near left edge clamps left to edge margin | AC-5 | PASS |
 | `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-5] Red Team: viewport narrower than panel yields left === edge margin | AC-5 | PASS |
@@ -616,7 +576,36 @@
 | `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-3] top + maxHeight never exceeds viewport.height - 8 (maxHeight >= 0) | AC-3 | PASS |
 | `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-5] left stays within [8, viewport.width - width - 8] when the panel fits | AC-5 | PASS |
 | `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-5] left equals 8 when panelWidth exceeds the usable width | AC-5 | PASS |
-| ... | *(他 27 件割愛)* | - | - |
+| `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-6] maxHeight is non-increasing when viewport.height shrinks (same anchor) | AC-6 | PASS |
+| `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-6] shouldClose is true iff offscreen or maxHeight < 96 | AC-6 | PASS |
+| `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-1] top >= headerBottom + 6 whenever headerBottom is finite, and top equals the larger of the two candidates | AC-1 | PASS |
+| `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-5] left does not depend on headerBottom | AC-5 | PASS |
+| `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-6] maxHeight is non-increasing as headerBottom increases (same anchor and viewport) | AC-6 | PASS |
+| `frontend/src/components/common/header/__tests__/headerMenuPlacement.test.ts` | [REQ-346/AC-6] shouldClose is true iff offscreen or maxHeight < 96, with the header-aware oracle | AC-6 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-1] mobile overlay is rendered in a body-level fixed layer below the pill | AC-1 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-4] pill press toggles the overlay closed; close button and outside pointerdown also close | AC-4 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-6] closes the mobile overlay when the viewport grows to 640px or wider, stays open while resizing within the mobile range | AC-6 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-3] mobile overlay height is capped by viewport height (maxHeight) | AC-3 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-1] hover card is a body-level fixed layer below the monitor and does not live inside it | AC-1 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-1] A4 hover card top is the header bottom + 6 and the bridge spans the trigger bottom to the card top | AC-1 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-1] A3 mobile overlay top is the header bottom + 6 (mobile wrapped header) | AC-1 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-6] A4 renders no bridge while the card has no layout box (display:none below 640px) | AC-6 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-6] A4 bridge height follows the header bottom on resize/scroll | AC-6 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-4] pointerdown on the A4 bridge does not close the card; outside pointerdown closes it | AC-4 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-2] moving the pointer from the monitor or bridge into the card keeps it open (hover continuity) | AC-2 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-4] leaving the monitor/card or pressing outside closes the hover card; there is no click toggle | AC-4 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-3] hover card height is capped by the viewport (maxHeight) and scrolls inside | AC-3 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-5] hover card stays inside the viewport for 640, 768 and 1280 wide viewports (align end) | AC-5 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-6] hover card recomputes maxHeight on resize while hovered and closes when the monitor scrolls offscreen | AC-6 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-1] telemetry null still renders the hover card inside the fixed layer | AC-1 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-3] A4 hover card caps its height to the remaining viewport height | AC-3 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-3] A4 auto-closes when the remaining height is below 96px | AC-3 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-346/AC-4] rapid hover in/out ten times leaves no orphan panel | AC-4 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/WorkflowActionsMenu.test.tsx` | [REQ-346/AC-1] renders the workflow settings panel in a body-level fixed layer, not inside the header action slot | AC-1 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/WorkflowActionsMenu.test.tsx` | [REQ-346/AC-2] runs rename/duplicate/rescan from items positioned below the anchor | AC-2 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/WorkflowActionsMenu.test.tsx` | [REQ-346/AC-3] caps the panel height to the viewport and keeps the last item (ノード再スキャン) in the scrollable panel | AC-3 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/WorkflowActionsMenu.test.tsx` | [REQ-346/AC-4] closes on the second trigger press and on outside mouseDown/pointerDown | AC-4 | PASS |
+| ... | *(他 1 件割愛)* | - | - |
 
 ### REQ-347 (計 15 件)
 
@@ -715,7 +704,7 @@
 |---|---|---|---|
 | `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-357/AC-1] keeps the drag handle, text, and delete button above the hit-slop layer | AC-1 | PASS |
 | `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-357/AC-1] keeps the submenu open while step buttons and the enabled toggle are used | AC-1 | PASS |
-| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-357/AC-1] does not toggle menu when clicking drag handle | AC-1 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-357/AC-1] does not expand when clicking drag handle | AC-1 | PASS |
 
 ### REQ-358 (計 91 件)
 
@@ -842,12 +831,12 @@
 | `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-363/AC-6] displays dropdown card with proportional VRAM and RAM gauges anchored below pill | AC-6 | PASS |
 | `frontend/src/pages/GeneratePage/__tests__/GeneratePage.test.tsx` | [REQ-363/AC-4] renders preset manager as bottom sheet with 75dvh max-height and fixed action dock | AC-4 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/AddAssetModal.test.tsx` | [REQ-363/AC-8] applies tightened padding (p-3.5) on mobile viewport | AC-8 | PASS |
-| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-363/AC-1] renders prompt tabs with shrink-0 and whitespace-nowrap preventing overlap | AC-1 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-363/AC-1][REQ-434/AC-1] renders heading dropdown for prompt fields instead of horizontal prompt tabs | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-363/AC-2] keeps mobile action bar visible when tapping checkboxes or radio buttons | AC-2 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-363/AC-3] applies bottom padding ensuring last tag chips scroll clear of action bar | AC-3 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/ParamPanel.test.tsx` | [REQ-363/AC-7] renders parameter steppers and selects in compact 1-row layout on mobile | AC-7 | PASS |
 
-### REQ-364 (計 17 件)
+### REQ-364 (計 14 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
@@ -857,37 +846,21 @@
 | `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/AC-4] renders right-aligned vertical status format with dynamic ports | AC-4 | PASS |
 | `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/AC-5] navigates to production port while preserving URL parts in DEV mode | AC-5 | PASS |
 | `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/AC-6] navigates to development port while preserving URL parts in PROD mode | AC-6 | PASS |
-| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/LC-1] shows start button and calls systemManagerApi.action in PROD when frontend is stopped | - | VIOLATION |
-| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/LC-2] disables action button while lifecycle action is in flight | - | VIOLATION |
-| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/LC-3] calls stop frontend action and navigates to prod URL in DEV mode | - | VIOLATION |
-| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/RT-1] preserves complex URL parameters, queries, and hashes during switch URL generation | - | VIOLATION |
-| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/RT-2] dynamically reflects custom ports for all services in badge and monitor without layout distortion | - | VIOLATION |
-| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/RT-3] recovers from ServerManager action errors gracefully and disables controls when managerAvailable is false | - | VIOLATION |
+| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/AC-5] calls stop frontend action and navigates to prod URL in DEV mode | AC-5 | PASS |
+| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/AC-5] preserves complex URL parameters, queries, and hashes during switch URL generation | AC-5 | PASS |
+| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-364/AC-1] dynamically reflects custom ports for all services in badge and monitor without layout distortion | AC-1 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-364/AC-1] desktop header rendering: PageHeader in desktop mode shows SystemStatusBadge (slim) with dynamic DEV :${port} tag | AC-1 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-364/AC-2] mobile header rendering: PageHeader in mobile mode shows SystemStatusBadge (dot) and suppresses DEV :port badge | AC-2 | PASS |
 | `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-364/AC-3] popover interaction: clicking status badge opens system monitor popover without breaking adjacent header elements | AC-3 | PASS |
 | `frontend/src/components/common/header/__tests__/HeaderDropdown.test.tsx` | [REQ-364/AC-3] closes the dropdown when Escape key is pressed | AC-3 | PASS |
 | `frontend/src/components/common/header/__tests__/HeaderDropdown.test.tsx` | [REQ-364/AC-3] does not close on Escape if closeOnEsc is false | AC-3 | PASS |
 
-### REQ-365 (計 112 件)
+### REQ-365 (計 102 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-1] 1280px: dual pane | AC-1 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-1] 1279px: single column order | AC-1 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-2] 767px: horizontal swipe tablist with numbered compact labels | AC-2 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-2] 768px: grid tabs with long labels | AC-2 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-2] 375px: interactive controls are >=44px | AC-2 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-3] 375px: mapping master cards | AC-3 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-9] 375px: param type manager opens as bottom sheet | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-9] 768px: same dialog is centered, not a sheet | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-9] 375px: ${target.name} opens as bottom sheet (one handle, 16px top radius, <=85dvh, no legacy ::before) | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-9] 1280px: ${target.name} is centered, not a sheet | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-9] 375px: ${target.name} opens as bottom sheet (one handle, 16px top radius, <=85dvh, no legacy ::before) | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-9] 1280px: ${target.name} is centered, not a sheet | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-9] ${vw}px: ${target.name} backdrop covers the full viewport and blocks the header | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-9] 375px: sheet backdrop is not shrunk (modal-backdrop covers the full viewport height) | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-2] 375px: content bottom padding clears the bottom nav | AC-2 | PASS |
+| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-1] Settings Desktop 1280x800: レイアウトとダイアログの物理配置 | AC-1 | PASS |
+| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-365/AC-2] Settings Mobile 375x667: レイアウトと到達性 | AC-2 | PASS |
 | `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-365/AC-9] renders in the common bottom-sheet Modal (single handle, max-h-[85dvh], exactly one dialog) | AC-9 | PASS |
 | `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-365/AC-9] closes via Escape, backdrop click and close/cancel buttons | AC-9 | PASS |
 | `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-365/AC-9] does not close on Escape while the shared definition choice panel is open | AC-9 | PASS |
@@ -929,6 +902,7 @@
 | `frontend/src/pages/SettingsPage/__tests__/SettingsPage.test.tsx` | [REQ-365/AC-2] keeps bottom-nav safe padding below md and releases it from md | AC-2 | PASS |
 | `frontend/src/pages/SettingsPage/__tests__/SettingsPage.test.tsx` | [REQ-365/AC-3] ships the mobile card and table CSS contract | AC-3 | PASS |
 | `frontend/src/pages/SettingsPage/__tests__/SettingsPage.test.tsx` | [REQ-365/AC-9] SettingsResponsive.css no longer shrinks role=dialog elements | AC-9 | PASS |
+| `frontend/src/pages/SettingsPage/__tests__/SettingsPage.test.tsx` | [REQ-365/AC-1] 1279px: single column order | AC-1 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/BaseModelSection.test.tsx` | [REQ-365/AC-3] checkpoint mapping rows expose data-cell=actions and keep thead as accessible hidden header | AC-3 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/BaseModelSection.test.tsx` | [REQ-365/AC-3] model master list lives only inside the manager dialog with 44px actions | AC-3 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/BaseModelSection.test.tsx` | [REQ-365/AC-9] model master manager and create/edit/mapping dialogs render in the common bottom-sheet Modal (handle, rounded-t-2xl, max-h-[85dvh]) | AC-9 | PASS |
@@ -965,6 +939,8 @@
 | `frontend/src/pages/SettingsPage/components/__tests__/ServiceConnectionCard.test.tsx` | [REQ-365/AC-7] renders a very large log inside a bounded scroll region | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ServiceConnectionCard.test.tsx` | [REQ-365/AC-7] service status lamps expose accessible state text | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/SettingsTabBar.test.tsx` | [REQ-365/AC-2] shows numbered compact labels below md while keeping unnumbered aria-labels | AC-2 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/SettingsTabBar.test.tsx` | [REQ-365/AC-2] 767px: horizontal swipe tablist with numbered compact labels | AC-2 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/SettingsTabBar.test.tsx` | [REQ-365/AC-2] 768px: grid tabs with long labels | AC-2 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ThumbnailSettingsSection.test.tsx` | [REQ-365/AC-2] renders a single select with all presets and reflects the persisted selection | AC-2 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ThumbnailSettingsSection.test.tsx` | [REQ-365/AC-2] select has min-h-11 and touch-manipulation | AC-2 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ThumbnailSettingsSection.test.tsx` | [REQ-365/AC-2] custom input appears only for custom | AC-2 | PASS |
@@ -973,7 +949,17 @@
 | `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-365/AC-8] moves the threshold line and tag immediately while dragging, without calling updateVram | AC-8 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-365/AC-8] switches meter state: safe(green) / approaching(amber) / below(red) | AC-8 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-365/AC-8] number input and slider stay in sync | AC-8 | PASS |
-| ... | *(他 12 件割愛)* | - | - |
+| `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-365/AC-8] clamps the line to 0-100% and never renders NaN when total or free is missing | AC-8 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-365/AC-10] writes prompt-surgeon-vram-guard-limit on every change and restores it on remount before the server responds | AC-10 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-365/AC-10] server value wins when not dirty | AC-10 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-365/AC-10] survives localStorage.setItem throwing | AC-10 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-365/AC-10] PBT: readStoredVramLimit(any string) is within [2,14] and equals default for non-numeric | AC-10 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-365/AC-10] LS_KEYS.VRAM_GUARD_LIMIT equals the literal key | AC-10 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/WorkflowConnectionSection.test.tsx` | [REQ-365/AC-2] collapses row actions into one ︙ trigger with aria-haspopup=menu and 44px target class | AC-2 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/WorkflowConnectionSection.test.tsx` | [REQ-365/AC-2] menu items: rename/copy/smart-replace/profile/delete present; rollback only when available | AC-2 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/WorkflowConnectionSection.test.tsx` | [REQ-365/AC-2] Escape and outside click close the menu and restore focus to the trigger | AC-2 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/WorkflowConnectionSection.test.tsx` | [REQ-365/AC-2] opening a second row menu closes the first (single open menu) | AC-2 | PASS |
+| ... | *(他 2 件割愛)* | - | - |
 
 ### REQ-366 (計 7 件)
 
@@ -1007,14 +993,11 @@
 | `frontend/src/services/__tests__/residualHistory.test.ts` | [REQ-370/AC-2] accepts new candidates via FIFO up to 200 items even when already holding 200 items | AC-2 | PASS |
 | `frontend/src/store/__tests__/slices/connectionSlice.test.ts` | [REQ-370/AC-1] merges historical succeeded jobs from a snapshot even on initial load or epoch change | AC-1 | PASS |
 
-### REQ-371 (計 10 件)
+### REQ-371 (計 7 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
 | `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-371/AC-3] sets inline style zIndex to 30 when isDragging is true (below fixed bar z-40) | AC-3 | PASS |
-| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-371/AC-4] applies bottom-full mb-1.5 when chip is near bottom edge, keeping all controls fully accessible | AC-4 | PASS |
-| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-371/AC-7] maintains top-full mt-1.5 on desktop or when there is sufficient bottom margin | AC-7 | PASS |
-| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-371/AC-4] [RedTeam] RT-2 safely falls back upward when chip bottom is at extreme viewport bottom margin without error | AC-4 | PASS |
 | `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-371/AC-6] preserves all core TagChip capabilities (display, edit, delete, duplicate, weight adjustment) across standard and lora tags | AC-6 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-371/AC-1] mobile-action-bar has opaque background and uses z-[var(--z-mobile-action-bar,40)] stacking context | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-371/AC-2] fires action button handlers and guarantees pointer-events-auto on action bar | AC-2 | PASS |
@@ -1022,18 +1005,12 @@
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-371/AC-8] hides action bar with pointer-events-none when input is focused, restoring flex on blur | AC-8 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-371/AC-2] [RedTeam] RT-1 blocks click event penetration to underlying background on rapid clicks | AC-2 | PASS |
 
-### REQ-372 (計 24 件)
+### REQ-372 (計 20 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-372/AC-1] Mobile 375px: persistent preview does NOT exist | AC-1 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-372/AC-2] Mobile 375px: history section has 3-column square grid, no horizontal scroll reel | AC-2 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-372/AC-3] Mobile 375px: tapping thumbnail opens bottom sheet (MobileImageSheet) | AC-3 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-372/AC-4] Mobile 375px: tapping sheet image transitions to black fullscreen viewer with chrome hidden | AC-4 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-372/AC-5] Mobile 375px: tapping close button returns from fullscreen to bottom sheet | AC-5 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-372/AC-6] Mobile 375px: closing bottom sheet returns to gallery | AC-6 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-372/AC-7] Mobile 375px: empty state displayed when 0 images | AC-7 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-372/AC-14] Desktop 1280px: persistent preview remains intact on desktop | AC-14 | PASS |
+| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-372/AC-3] Mobile 375x667: ギャラリー→ボトムシート→全画面ビューアの往復 | AC-3 | PASS |
+| `frontend/src/pages/GeneratePage/__tests__/GeneratePage.test.tsx` | [REQ-372/AC-14] Desktop: persistent preview remains intact on desktop | AC-14 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-372/AC-3] renders bottom sheet container and image with original aspect ratio when open | AC-3 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-372/AC-4] transitions to fullscreen viewer on sheet image tap with black background and hidden sheet chrome | AC-4 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-372/AC-5] returns from fullscreen to sheet on tapping image, floating close button, or pressing Escape | AC-5 | PASS |
@@ -1046,6 +1023,8 @@
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-372/AC-9] displays sticky status header with progress and shows completion navigation on job end | AC-9 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-372/AC-11] maintains sticky status header layout and text truncation on 360px viewport | AC-11 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-372/AC-3] opens MobileImageSheet on clicking thumbnail and closes properly | AC-3 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-372/AC-1] Mobile: persistent preview does NOT exist | AC-1 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-372/AC-7] Mobile: empty state displayed when 0 images | AC-7 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerationGallerySection.cache.test.tsx` | [REQ-372/AC-2] renders 3-column vertical grid container and square thumbnails on mobile | AC-2 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerationGallerySection.cache.test.tsx` | [REQ-372/AC-7] displays empty state and no fake images when history is empty | AC-7 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerationGallerySection.cache.test.tsx` | [REQ-372/AC-8] renders previewAutoFollow toggle button with correct id and handles click | AC-8 | PASS |
@@ -1061,7 +1040,7 @@
 | `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-376/AC-3] clamps multi-line titles and descriptions with line-clamp-2 and break-words | AC-3 | PASS |
 | `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-376/AC-4] removes card-internal scroll in mobile view using overflow-hidden | AC-4 | PASS |
 | `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-376/AC-5] sticks category section header with pt-0 container and removes category badge from mobile card | AC-5 | PASS |
-| `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-376/AC-7] applies centering classes to ImageCarousel for mobile thumbnail alignment | AC-7 | PASS |
+| `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-376/AC-7] applies centering classes to ImageCarousel for breakpoint-independent thumbnail alignment | AC-7 | PASS |
 | `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-376/AC-8] keeps triggers, strength, and file path accessible via detail modal on card click | AC-8 | PASS |
 | `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-376/AC-9] formats base models with delimiter and validates properties with fast-check | AC-9 | PASS |
 | `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-376/AC-10] preserves existing search, filter, and accordion functionality | AC-10 | PASS |
@@ -1072,7 +1051,7 @@
 | `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-376/AC-3] clamps multi-line titles and descriptions with line-clamp-2 and break-words | AC-3 | PASS |
 | `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-376/AC-4] removes card-internal scroll in mobile view using overflow-hidden | AC-4 | PASS |
 | `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-376/AC-5] sticks category section header with pt-0 container and removes category badge from mobile card | AC-5 | PASS |
-| `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-376/AC-7] applies centering classes to ImageCarousel for mobile thumbnail alignment | AC-7 | PASS |
+| `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-376/AC-7] applies centering classes to ImageCarousel for breakpoint-independent thumbnail alignment | AC-7 | PASS |
 | `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-376/AC-8] keeps tag set tags accessible via detail modal on card click | AC-8 | PASS |
 | `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-376/AC-9] formats base models with delimiter and validates properties with fast-check | AC-9 | PASS |
 | `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-376/AC-10] preserves existing search, filter, and accordion functionality | AC-10 | PASS |
@@ -1119,17 +1098,11 @@
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerationGallerySection.probing.test.tsx` | does not trigger image availability probe on thumbnail load [REQ-379/AC-1] | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerationGallerySection.probing.test.tsx` | retries thumbnail reload on retry click without probing ComfyUI [REQ-379/AC-1] | AC-1 | PASS |
 
-### REQ-380 (計 17 件)
+### REQ-380 (計 11 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/serverManager.spec.ts` | [REQ-380/AC-1] idle request reaches native free once and reports acceptance only | AC-1 | PASS |
-| `frontend/e2e/serverManager.spec.ts` | [REQ-380/AC-2] repeated clicks and another client share the Manager lock | AC-2 | PASS |
-| `frontend/e2e/serverManager.spec.ts` | [REQ-380/AC-3] queued, executing, and unknown Comfy states fail closed | AC-3 | PASS |
-| `frontend/e2e/serverManager.spec.ts` | [REQ-380/AC-4] stopped ComfyUI is disabled and never receives native free | AC-4 | PASS |
-| `frontend/e2e/serverManager.spec.ts` | [REQ-380/AC-1] error and unconfirmed native response do not retry or imply completion | AC-1 | PASS |
-| `frontend/e2e/serverManager.spec.ts` | [REQ-380/AC-1] native timeout is unconfirmed and does not resend the action POST | AC-1 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-380/AC-1] [REQ-381/AC-11] 375/767/768/1280px: Manager action stays accessible and contained | AC-1 | PASS |
+| `frontend/e2e/serverManager.spec.ts` | [REQ-380/AC-1] Manager UI ↔ サンドボックス: メモリ解放要求の受付と拒否 | AC-1 | PASS |
 | `frontend/src/api/domains/__tests__/systemManager.test.ts` | [REQ-380/AC-1] posts the fixed free-memory Manager request and accepts only explicit acknowledgement | AC-1 | PASS |
 | `frontend/src/api/domains/__tests__/systemManager.test.ts` | [REQ-380/AC-1] classifies a validated unsent denial and an unconfirmed gateway response separately | AC-1 | PASS |
 | `frontend/src/api/domains/__tests__/systemManager.test.ts` | [REQ-380/AC-1] keeps invalid Comfy execution metadata fail-closed | AC-1 | PASS |
@@ -1141,31 +1114,10 @@
 | `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-380/AC-4] shows a refresh error when the disconnected WebSocket VRAM query fails | AC-4 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-380/AC-5] preserves a dirty threshold when a disconnected refresh returns server values | AC-5 | PASS |
 
-### REQ-381 (計 89 件)
+### REQ-381 (計 82 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-9] 375px: direct #system selection scrolls the selected tab fully into view | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-1] 375px: all Settings tabs and representative values survive tab changes | AC-1 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-2] 320/375/767px: every Settings panel stays within viewport and cards do not overlap | AC-2 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-3] 375px: Add Master remains directly available beside the management menu | AC-3 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-4] 375px: mapping management menu opens and Escape restores focus | AC-4 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-5] 375px: info explanations stay inline while validation text remains visible | AC-5 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-6] 375px: info popup has opaque readable content and closes on Escape | AC-6 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-7] 375px: numeric draft is not sent until commit and repeated blur is idempotent | AC-7 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-7] 375px: a 503 commit preserves the numeric draft and exposes failure | AC-7 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-8] 375px: prompt and translation drafts wait for explicit Save | AC-8 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-8] 375px: workflow import preview requires the final explicit apply | AC-8 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-9] 375px: Settings tab buttons support direct keyboard selection | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-9] 375px: native Chromium touch swipe honors distance threshold and changes tabs | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-10] 375x450: tone create modal keeps Cancel and Save visible | AC-10 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-10] 375px: tone edit Cancel keeps draft local until explicit Save | AC-10 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-10] 375x812: simulated visualViewport keeps tone footer above the keyboard boundary | AC-10 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-12] 767/768: resize preserves numeric draft without saving | AC-12 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-12] dirty native reload beforeunload Cancel keeps the latest draft | AC-12 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-12] dirty POP Cancel after real Settings history navigation preserves draft | AC-12 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-12] in-flight Save ${outcome.label} keeps Leave disabled until settle without auto-navigation | AC-12 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-381/AC-12] 768/1024/1280px: desktop layout, Settings hash history and History navigation work | AC-12 | PASS |
 | `frontend/src/__tests__/App.routing.test.tsx` | [REQ-381/AC-12] preserves all existing routes and mounts Settings below its draft boundary | AC-12 | PASS |
 | `frontend/src/__tests__/App.routing.test.tsx` | [REQ-381/AC-12] rethrows route render failures to an outer React error boundary | AC-12 | PASS |
 | `frontend/src/pages/SettingsPage/__tests__/SettingsAutosave.integration.test.tsx` | [REQ-381/AC-7] sends a real bubble update after a mobile number field is confirmed | AC-7 | PASS |
@@ -1182,6 +1134,8 @@
 | `frontend/src/pages/SettingsPage/__tests__/SettingsAutosave.integration.test.tsx` | [REQ-381/AC-7] property-checks threshold boundaries, invalid zero, and duplicate release events | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/__tests__/SettingsAutosave.integration.test.tsx` | [REQ-381/AC-7] keeps the newest VRAM revision when an older delayed save acknowledges | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/__tests__/SettingsPage.test.tsx` | [REQ-381/AC-2] applies mobile density only to explicit Settings shell and Base Model wrappers | AC-2 | PASS |
+| `frontend/src/pages/SettingsPage/__tests__/SettingsPage.test.tsx` | [REQ-381/AC-1] 375px: all Settings tabs and representative values survive tab changes | AC-1 | PASS |
+| `frontend/src/pages/SettingsPage/__tests__/SettingsPage.test.tsx` | [REQ-381/AC-5] 375px: info explanations stay inline while validation text remains visible | AC-5 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/LlmSettingsSection.test.tsx` | [REQ-381/AC-7] commits valid mobile numeric edits on blur and Enter only once | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/LlmSettingsSection.test.tsx` | [REQ-381/AC-7] preserves explicit desktop numeric Save | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/LlmSettingsSection.test.tsx` | [REQ-381/AC-7] does not commit an empty invalid numeric draft | AC-7 | PASS |
@@ -1196,6 +1150,8 @@
 | `frontend/src/pages/SettingsPage/components/__tests__/MappingMasterSection.test.tsx` | [REQ-381/AC-4] ParamType form input capture blocks a real Settings route exit | AC-4 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/MappingMasterSection.test.tsx` | [REQ-381/AC-4] MappingMaster keeps route blocked after close while save is pending, then releases on success | AC-4 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/MappingMasterSection.test.tsx` | [REQ-381/AC-4] ParamType create mutation exposes pending blocking and failed-settled protection | AC-4 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/MappingMasterSection.test.tsx` | [REQ-381/AC-3] 375px: Add Master remains directly available beside the management menu | AC-3 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/MappingMasterSection.test.tsx` | [REQ-381/AC-4] 375px: mapping management menu opens and Escape restores focus | AC-4 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ServiceConnectionCard.test.tsx` | [REQ-381/AC-11] wraps service status before its accessible 44px log action while keeping the desktop row | AC-11 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/SettingInfoPopover.test.tsx` | [REQ-381/AC-5] desktop keeps the existing description inline without an info trigger | AC-5 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/SettingInfoPopover.test.tsx` | [REQ-381/AC-5] mobile opens one accessible nonmodal portal and toggles it closed | AC-5 | PASS |
@@ -1209,6 +1165,9 @@
 | `frontend/src/pages/SettingsPage/components/__tests__/SettingsDraftBoundary.test.tsx` | [REQ-381/AC-7] registers beforeunload only while risky and removes it on unmount | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/SettingsDraftBoundary.test.tsx` | [REQ-381/AC-7] treats a trailing-slash Settings route as protected | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/SettingsDraftBoundary.test.tsx` | [REQ-381/AC-7] preserves the draft and uses the latest destination after repeated navigation | AC-7 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/SettingsDraftBoundary.test.tsx` | [REQ-381/AC-8] 375px: prompt and translation drafts wait for explicit Save | AC-8 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/SettingsDraftBoundary.test.tsx` | [REQ-381/AC-12] in-flight Save ${outcome.label} keeps Leave disabled until settle without auto-navigation | AC-12 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/SettingsTabBar.test.tsx` | [REQ-381/AC-9] 375px: Settings tab buttons support direct keyboard selection | AC-9 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/SpeechToneSection.test.tsx` | [REQ-381/AC-8] real draft registration blocks route navigation and Cancel preserves the unsaved modal draft | AC-8 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/SpeechToneSection.test.tsx` | [REQ-381/AC-8] an untouched empty create form does not block navigation | AC-8 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/SpeechToneSection.test.tsx` | [REQ-381/AC-8] successful explicit Save sends normalized real-client payload and closes the modal | AC-8 | PASS |
@@ -1217,9 +1176,13 @@
 | `frontend/src/pages/SettingsPage/components/__tests__/SpeechToneSection.test.tsx` | [REQ-381/AC-2] keeps the existing responsive preset card and mobile touch targets | AC-2 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/SpeechToneSection.test.tsx` | [REQ-381/AC-8] failed Save keeps the real modal draft and exposes the server error | AC-8 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/SpeechToneSection.test.tsx` | [REQ-381/AC-8] deferred Save keeps route Leave disabled and prevents an old acknowledgement from clearing a newer edit | AC-8 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/SpeechToneSection.test.tsx` | [REQ-381/AC-10] 375px: tone edit Cancel keeps draft local until explicit Save | AC-10 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/SpeechToneSection.test.tsx` | [REQ-381/AC-10] 375x812: simulated visualViewport keeps tone footer above the keyboard boundary | AC-10 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ThumbnailSettingsSection.test.tsx` | [REQ-381/AC-7] preserves the selected aspect ratio when mobile localStorage rejects the save | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ThumbnailSettingsSection.test.tsx` | [REQ-381/AC-7] clears the mobile success message after its transient interval | AC-7 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/WorkflowConnectionSection.test.tsx` | [REQ-381/AC-8] 375px: workflow import preview requires the final explicit apply | AC-8 | PASS |
 | `frontend/src/pages/SettingsPage/context/__tests__/SettingsDraftContext.test.tsx` | [REQ-381/AC-7] aggregates registered draft risk without retaining values | AC-7 | PASS |
+| `frontend/src/pages/SettingsPage/context/__tests__/SettingsDraftContext.test.tsx` | [REQ-381/AC-12] 767/768: resize preserves numeric draft without saving | AC-12 | PASS |
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsCommit.test.tsx` | [REQ-381/AC-7] stages raw snapshots without saving until explicit commit | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsCommit.test.tsx` | [REQ-381/AC-7] allows only one request per key and coalesces queued snapshots to the latest | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsCommit.test.tsx` | [REQ-381/AC-7] suppresses an identical snapshot submitted while that snapshot is in flight | AC-7 | PASS |
@@ -1229,25 +1192,23 @@
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsCommit.test.tsx` | [REQ-381/AC-7] stops after failure until explicit retry | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsCommit.test.tsx` | [REQ-381/AC-7] property: arbitrary committed snapshots never overlap per key and finish at the latest | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsCommit.test.tsx` | [REQ-381/AC-7] ignores queued completions after unmount without starting another save or timer | AC-7 | PASS |
+| `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsCommit.test.tsx` | [REQ-381/AC-7] 375px: numeric draft is not sent until commit and repeated blur is idempotent | AC-7 | PASS |
+| `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsCommit.test.tsx` | [REQ-381/AC-7] 375px: a 503 commit preserves the numeric draft and exposes failure | AC-7 | PASS |
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsSwipe.test.tsx` | [REQ-381/AC-9] resolves only a neighboring tab for a qualifying horizontal swipe and does not wrap at either end | AC-9 | PASS |
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsSwipe.test.tsx` | [REQ-381/AC-9] rejects pointer, vertical-first, interactive, horizontal-scroll, and open-overlay states | AC-9 | PASS |
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsSwipe.test.tsx` | [REQ-381/AC-9] PBT: protected inputs and non-qualifying geometry never select a tab | AC-9 | PASS |
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsSwipe.test.tsx` | [REQ-381/AC-9] changes once on a primary touch swipe and ignores pointercancel, a second pointer, buttons, and overlays | AC-9 | PASS |
 | `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsSwipe.test.tsx` | [REQ-381/AC-2] uses the 767px media query, responds to changes, and removes its listener | AC-2 | PASS |
+| `frontend/src/pages/SettingsPage/hooks/__tests__/useSettingsTab.test.tsx` | [REQ-381/AC-12] 768/1024/1280px: desktop layout, Settings hash history and History navigation work | AC-12 | PASS |
 
-### REQ-383 (計 37 件)
+### REQ-383 (計 32 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-383/AC-1..3] Desktop: continuous horizontal reel, initial center alignment with edge margins, and wheel inertia snap | - | VIOLATION |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-383/AC-4] Desktop: mixed aspect ratios maintain native proportions without distortion or container overflow | AC-4 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-383/AC-5..6] Desktop: latest and oldest jump buttons cancel inertia and center target tiles | - | VIOLATION |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-383/AC-7..8] Desktop: history thumbnail click centers preview in normal mode, suppressed in multi-select mode | - | VIOLATION |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-383/AC-9] Desktop: boundary close bar collapses history and restores preview to full height | AC-9 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-383/AC-10..11] Desktop: auto-follow and session filter bidirectional sync between reel toolbar and history pane | - | VIOLATION |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-383/AC-12] Desktop: tile click opens HistoryModalPreview and Escape closes it | AC-12 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-383/AC-13] Desktop: preserves history bulk actions and snapshot tab switching in desktop history pane | AC-13 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-383/AC-14] Desktop: document.body does not overflow horizontally during reel interactions | AC-14 | PASS |
+| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-383/AC-1] Desktop 1280x800: 履歴リールの物理スクロールと配置 | AC-1 | PASS |
+| `frontend/src/pages/GeneratePage/__tests__/GeneratePage.test.tsx` | [REQ-383/AC-12] Desktop: tile click opens HistoryModalPreview and Escape closes it | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/__tests__/GeneratePage.test.tsx` | [REQ-383/AC-13] Desktop: preserves history bulk actions and snapshot tab switching in desktop history pane | AC-13 | PASS |
+| `frontend/src/pages/GeneratePage/__tests__/previewAutoFollow.test.ts` | [REQ-383/AC-10] Desktop: auto-follow and session filter bidirectional sync between reel toolbar and history pane | AC-10 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.test.tsx` | [REQ-383/AC-12] clicking tile in desktop preview invokes onOpenModal | AC-12 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.test.tsx` | [REQ-383/AC-13] preserves history bulk actions and snapshot tab switching in desktop layout | AC-13 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/GenerateParallelPreview.test.tsx` | [REQ-383/AC-1] renders images in latest-first order (index 0 is newest) without pagination buttons | AC-1 | PASS |
@@ -1262,8 +1223,8 @@
 | `frontend/src/pages/GeneratePage/components/__tests__/GenerateParallelPreview.test.tsx` | [REQ-383/AC-11] renders session filter toggle in reel toolbar and invokes onToggleFilterOwnSession | AC-11 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/GenerateParallelPreview.test.tsx` | [REQ-383/AC-12] clicking reel tile selects image and calls onOpen for detail modal | AC-12 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/GenerateParallelPreview.test.tsx` | [REQ-383/AC-14] constrains reel container with min-w-0 and overflow-hidden to prevent body overflow | AC-14 | PASS |
-| `frontend/src/pages/GeneratePage/components/__tests__/GenerateParallelPreview.test.tsx` | [REQ-383/RT-1] handles empty images array without NaN or crashing | - | VIOLATION |
-| `frontend/src/pages/GeneratePage/components/__tests__/GenerateParallelPreview.test.tsx` | [REQ-383/RT-4] anchors scroll position on prepended new image when previewAutoFollow is false | - | VIOLATION |
+| `frontend/src/pages/GeneratePage/components/__tests__/GenerateParallelPreview.test.tsx` | [REQ-383/AC-1] handles empty images array without NaN or crashing | AC-1 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/GenerateParallelPreview.test.tsx` | [REQ-383/AC-1] anchors scroll position on prepended new image when previewAutoFollow is false | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/previewLayoutIntegration.test.tsx` | [REQ-383/AC-7] centers main preview when clicking history thumbnail in normal mode | AC-7 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/previewLayoutIntegration.test.tsx` | [REQ-383/AC-8] keeps scrollLeft unchanged during multi-select thumbnail clicks | AC-8 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/previewLayoutIntegration.test.tsx` | [REQ-383/AC-9] boundary close button collapses history and restores height | AC-9 | PASS |
@@ -1271,7 +1232,7 @@
 | `frontend/src/pages/GeneratePage/components/__tests__/previewLayoutIntegration.test.tsx` | [REQ-383/AC-11] bidirectional session filter sync between reel toolbar and history pane | AC-11 | PASS |
 | `frontend/src/pages/GeneratePage/hooks/__tests__/useGenerateDisplayState.test.tsx` | [REQ-383/AC-1] keeps sortedDisplayImages fixed to newest-first order | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/hooks/__tests__/useGenerateDisplayState.test.tsx` | [REQ-383/AC-8] does not overwrite selectedImg when selecting items in multi-select mode | AC-8 | PASS |
-| `frontend/src/pages/GeneratePage/hooks/__tests__/useGeneratePageState.test.tsx` | should integrate with useMultiSelect state without synchronizing preview image on modifier click (REQ-383/AC-8) | - | VIOLATION |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useGeneratePageState.test.tsx` | [REQ-383/AC-8] should integrate with useMultiSelect state without synchronizing preview image on modifier click | AC-8 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerationGallerySection.cache.test.tsx` | [REQ-383/AC-1] does not render sort order toggle button in desktop history toolbar | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerationGallerySection.cache.test.tsx` | [REQ-383/AC-7] triggers onCenterPreviewImage and selects image on normal thumbnail click | AC-7 | PASS |
 | `frontend/src/pages/GeneratePage/sections/__tests__/GenerationGallerySection.cache.test.tsx` | [REQ-383/AC-8] does not trigger preview center scroll when clicking thumbnail in multi-select mode or with modifier keys | AC-8 | PASS |
@@ -1334,15 +1295,9 @@
 |---|---|---|---|
 | `backend/tests/governance/test_pytest_collection.py` | test_root_pytest_ini_declares_testpaths_for_backend_and_tests: [REQ-394/AC-3] The root ini limits a no-argument run to backend/tests and tests. | AC-3 | PASS |
 | `backend/tests/governance/test_pytest_collection.py` | test_collection_without_args_skips_db_docs_frontend_dirs: [REQ-394/AC-3] Same-basename tests under db/, docs/, frontend/ are not walked; the control collides. | AC-3 | PASS |
-| `backend/tests/integration/legacy/test_comfy_proxy.py` | test_prune_disk_cache_if_needed | - | VIOLATION |
+| `backend/tests/integration/legacy/test_comfy_proxy.py` | test_prune_disk_cache_if_needed: [REQ-394/AC-2] 4,000件超過時に古い順にファイルが削除されて 3,600件まで間引かれること（定数を縮小して同じ論理を検証、REQ-394）。 | AC-2 | PASS |
 | `frontend/src/test/utils/queryHelpers.test.ts` | [REQ-394/AC-1] node-environment files run without a DOM | AC-1 | PASS |
 | `frontend/src/test/utils/storeHelpers.test.ts` | [REQ-394/AC-1] files without a docblock keep the jsdom default | AC-1 | PASS |
-
-### REQ-395 (計 1 件)
-
-| ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
-|---|---|---|---|
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-395/AC-3] Mobile 375px: app WebSocket /api/ws is served by the stub and never reaches the backend | AC-3 | PASS |
 
 ### REQ-401 (計 9 件)
 
@@ -1358,21 +1313,14 @@
 | `backend/tests/integration/legacy/test_generation_service.py` | test_req401_ac3_bulk_cancel_normal_with_stale_running_job_transitions_to_unconfirmed: [REQ-401/AC-3] When a normal job has prompt_id and running status in DB but upstream queue is empty, bulk cancel marks it unconfirmed. | AC-3 | PASS |
 | `backend/tests/integration/legacy/test_generation_service.py` | test_req401_ac3_bulk_cancel_global_with_upstream_lost_jobs_transitions_to_unconfirmed: [REQ-401/AC-3] When a job has prompt_id and running status in DB but upstream queue is empty, global cancel marks it unconfirmed. | AC-3 | PASS |
 
-### REQ-402 (計 35 件)
+### REQ-402 (計 33 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-2] close-others | AC-2 | PASS |
-| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-3] close-left-offscreen | AC-3 | PASS |
-| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-4] close-right-offscreen | AC-4 | PASS |
-| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-9] reopen-preserves-preset | AC-9 | PASS |
-| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-10] reload-persists-tabs | AC-10 | PASS |
-| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-11] cancel-focus | AC-11 | PASS |
-| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-12] gesture-preservation | AC-12 | PASS |
-| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-13] tap-menu | AC-13 | PASS |
-| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-7] [REQ-402/AC-8] save-abort-retains-draft-and-tabs | AC-7 | PASS |
-| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-6] active-fallback | AC-6 | PASS |
+| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-3] Desktop 1280x800: 画面外タブを閉じる操作のスクロール追従 | AC-3 | PASS |
+| `frontend/e2e/generatePresetTabs.spec.ts` | [REQ-402/AC-12] Mobile 375x667: タブのタッチジェスチャー | AC-12 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.tabs.test.tsx` | [REQ-402/AC-1] context-open-preserves-state and tap-menu | AC-1 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.tabs.test.tsx` | [REQ-402/AC-11] cancel-focus | AC-11 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-402/AC-5] no-target-disabled and tap-menu does not select tab | AC-5 | PASS |
 | `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-402/AC-7] waits-for-ack | AC-7 | PASS |
 | `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-402/AC-7] active-target-flushes-editor | AC-7 | PASS |
@@ -1389,6 +1337,11 @@
 | `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-402/AC-7] workflow-switch-invalidates-late-ack | AC-7 | PASS |
 | `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-402/AC-7] unmount-invalidates-late-ack | AC-7 | PASS |
 | `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-402/AC-12] open-order-change-aborts | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-402/AC-2] close-others | AC-2 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-402/AC-9] reopen-preserves-preset | AC-9 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-402/AC-10] reload-persists-tabs | AC-10 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-402/AC-7] [REQ-402/AC-8] save-abort-retains-draft-and-tabs | AC-7 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-402/AC-6] active-fallback | AC-6 | PASS |
 | `frontend/src/store/__tests__/slices/multiSetSlice.test.ts` | [REQ-402/AC-10] reload-persists-tabs | AC-10 | PASS |
 | `frontend/src/store/__tests__/slices/multiSetSlice.test.ts` | [REQ-402/AC-3] close-left-offscreen | AC-3 | PASS |
 | `frontend/src/store/__tests__/slices/multiSetSlice.test.ts` | [REQ-402/AC-4] close-right-offscreen | AC-4 | PASS |
@@ -1398,7 +1351,7 @@
 | `frontend/src/store/__tests__/slices/multiSetSlice.test.ts` | [REQ-402/AC-6] plan-properties | AC-6 | PASS |
 | `frontend/src/store/__tests__/slices/multiSetSlice.test.ts` | [REQ-402/AC-5] no-target-disabled | AC-5 | PASS |
 
-### REQ-408 (計 8 件)
+### REQ-408 (計 6 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
@@ -1407,33 +1360,29 @@
 | `frontend/src/components/common/__tests__/Modal.test.tsx` | [REQ-408/AC-3] prioritizes content scrolling and suppresses swipe-down close when scrollTop > 0 | AC-3 | PASS |
 | `frontend/src/components/common/__tests__/Modal.test.tsx` | [REQ-408/AC-4] preserves backdrop click and explicit close actions without gesture on mobile | AC-4 | PASS |
 | `frontend/src/components/common/__tests__/Modal.test.tsx` | [REQ-408/AC-5] disables swipe-down close on desktop viewports (>= 768px) | AC-5 | PASS |
-| `frontend/src/components/common/__tests__/Modal.test.tsx` | [REQ-408/RT-1] clamps negative deltaY to 0 when dragged upwards | - | VIOLATION |
-| `frontend/src/components/common/__tests__/Modal.test.tsx` | [REQ-408/RT-2] safely resets position on touchCancel without triggering onClose | - | VIOLATION |
-| `frontend/src/components/common/__tests__/Modal.test.tsx` | [REQ-408/RT-3] respects disableSwipeToClose prop even on mobile viewports | - | VIOLATION |
+| `frontend/src/components/common/__tests__/Modal.test.tsx` | [REQ-408/AC-2] safely resets position on touchCancel without triggering onClose | AC-2 | PASS |
 
-### REQ-412 (計 22 件)
+### REQ-412 (計 20 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-412/AC-1] the real pointer moves from the monitor through the bridge to the free-memory button and it is pressable ${tag} | AC-1 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-412/AC-3][REQ-412/AC-4] idle request is sent once, the button is busy until confirmation, and acceptance wording is shown @1280x800 | AC-3 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-412/AC-5] executing, queued and unreachable Manager disable the button with a reason @1280x800 | AC-5 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-412/AC-6] HTTP 504 and a dropped connection show 要求結果未確認 without resending @1280x800 | AC-6 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-412/AC-7] on a short viewport the card scrolls internally and the free-memory button is reachable at header + 6px @1024x768 | AC-7 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-412/AC-1] leaving the card from the disabled button closes the card @1280x800 | AC-1 | PASS |
-| `frontend/e2e/headerHoverCard.spec.ts` | [REQ-412/AC-3] a header request while Settings is already sending is not sent twice @1280x800 | AC-3 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-412/AC-2] tapping the VRAM pill shows the free-memory button and a tap sends one request @${w}x667 | AC-2 | PASS |
-| `frontend/e2e/headerMenuOverlay.spec.ts` | [REQ-412/AC-7] the free-memory section is the last item of the mobile overlay and is reachable on a 360px-high viewport | AC-7 | PASS |
+| `frontend/src/components/common/__tests__/unifiedHeaderIntegration.test.tsx` | [REQ-412/AC-7] the free-memory section is the last item of the mobile overlay | AC-7 | PASS |
 | `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-412/AC-1] hover card shows the ComfyUI free-memory button as its last section and stays open when the pointer moves onto it | AC-1 | PASS |
 | `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-412/AC-2] mobile overlay shows the free-memory button as its last section and a tap sends the request | AC-2 | PASS |
 | `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-412/AC-3] the header button is disabled with a busy indicator until the response and status refresh finish | AC-3 | PASS |
 | `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-412/AC-4] acceptance feedback is shown in the panel and survives closing and reopening the card | AC-4 | PASS |
 | `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-412/AC-7] panels keep the header + 6px top and viewport-capped scroll with the new section | AC-7 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-412/AC-3][REQ-412/AC-4] idle request is sent once, the button is busy until confirmation, and acceptance wording is shown | AC-3 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-412/AC-5] executing, queued and unreachable Manager disable the button with a reason | AC-5 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-412/AC-6] HTTP 504 and a dropped connection show 要求結果未確認 without resending | AC-6 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-412/AC-7] on a short viewport the card height is capped so the free-memory button stays inside the scroll area | AC-7 | PASS |
+| `frontend/src/components/common/header/__tests__/ResourceHoverMonitor.test.tsx` | [REQ-412/AC-1] leaving the card from the disabled button closes the card | AC-1 | PASS |
 | `frontend/src/hooks/__tests__/useComfyFreeMemory.test.ts` | [REQ-412/AC-5] guard property: enabled only for a known idle LISTEN Comfy with no queue and no other operation | AC-5 | PASS |
 | `frontend/src/hooks/__tests__/useComfyFreeMemory.test.ts` | [REQ-412/AC-5] guard reasons follow the existing priority order | AC-5 | PASS |
 | `frontend/src/hooks/__tests__/useComfyFreeMemory.test.ts` | [REQ-412/AC-3] run sends one request while the shared lock is held and ignores re-entry | AC-3 | PASS |
 | `frontend/src/hooks/__tests__/useComfyFreeMemory.test.ts` | [REQ-412/AC-4] accepted response sets the acceptance message without completion wording | AC-4 | PASS |
 | `frontend/src/hooks/__tests__/useComfyFreeMemory.test.ts` | [REQ-412/AC-3] keeps the lock until two fresh status GETs complete (real useManagerStatus) | AC-3 | PASS |
+| `frontend/src/hooks/__tests__/useComfyFreeMemory.test.ts` | [REQ-412/AC-3] a header request while Settings is already sending is not sent twice | AC-3 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ServiceConnectionCard.test.tsx` | [REQ-412/AC-3] Settings free-memory uses the shared lock so a concurrent header request is not sent | AC-3 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ServiceConnectionCard.test.tsx` | [REQ-412/AC-5] Settings controls and free-memory are disabled while another tab-local operation holds the lock | AC-5 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ServiceConnectionCard.test.tsx` | [REQ-412/AC-6] Settings shows the unconfirmed message prefixed with 要求結果未確認 | AC-6 | PASS |
@@ -1470,7 +1419,7 @@
 | `frontend/src/components/__tests__/PatternTagInput.test.tsx` | [REQ-415/AC-4] guards against IME composition when pressing Enter | AC-4 | PASS |
 | `frontend/src/components/__tests__/PatternTagInput.test.tsx` | [REQ-415/AC-5] disables "追加" button and suppresses add on empty or duplicate text | AC-5 | PASS |
 
-### REQ-417 (計 11 件)
+### REQ-417 (計 12 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
@@ -1482,6 +1431,7 @@
 | `backend/tests/integration/models/test_migrations.py` | test_req417_ac1_phase2_migration_lossless_conversion: [REQ-417/AC-1] Phase 2 migration losslessly converts legacy master data into rule sets, entries, and selectors. | AC-1 | PASS |
 | `backend/tests/integration/models/test_migrations.py` | test_req417_ac6_phase5_unique_role_physical_constraint: [REQ-417/AC-6] Physical UNIQUE(role) constraint rejects duplicate role insertions. | AC-6 | PASS |
 | `backend/tests/integration/models/test_migrations.py` | test_req417_ac7_phase5_composite_unique_constraints_and_null_selector: [REQ-417/AC-7] Composite constraints UNIQUE(master_id, stage_id), UNIQUE(master_id, node_selector_id) and NULL coexistence. | AC-7 | PASS |
+| `backend/tests/integration/models/test_migrations.py` | test_req417_seed_initial_data_creates_rulesets_and_variants: [REQ-417/AC-1] Verify seed_initial_data populates RuleSets, NodeSelectors, and links Variants with role, binding_rule_set_id, node_selector_id. | AC-1 | PASS |
 | `frontend/src/utils/__tests__/workflowParamInjector.test.ts` | [REQ-417/AC-4] directly injects seed into node.inputs.noise_seed when input_name is noise_seed even if param_name is seed | AC-4 | PASS |
 | `frontend/src/utils/__tests__/workflowParamInjector.test.ts` | [REQ-417/AC-4] directly injects general parameter using input_name over param_name | AC-4 | PASS |
 | `frontend/src/utils/__tests__/workflowParamInjector.test.ts` | [REQ-417/AC-4] gracefully falls back to legacy resolution when input_name is omitted or empty | AC-4 | PASS |
@@ -1565,8 +1515,6 @@
 | `backend/tests/integration/legacy/test_workflow_scanner.py` | test_req419_ac9_detailed_scan_reports_stage_and_candidates: [REQ-419/AC-9] Detailed scan reports stage rank, duplicates, not_found, disabled and exclusion. | AC-9 | PASS |
 | `backend/tests/integration/legacy/test_workflow_scanner.py` | test_req419_ac9_detailed_scan_excludes_other_variant_selector_nodes: [REQ-419/AC-9] A node claimed by another variant's selector is not a candidate of a selector-less variant. | AC-9 | PASS |
 | `backend/tests/integration/legacy/test_workflow_scanner_property.py` | test_req419_ac9_detailed_scan_consistent_with_scan_workflow_variants: [REQ-419/AC-9] Detailed scan and scan_workflow_variants agree; no stage 4; confirmed is first; order independent. | AC-9 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-419/AC-11] [REQ-419/AC-12] 375px: master edit sheet supports variant switch, shared choice and preview | AC-11 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-419/AC-11] 1280px: same operations send the same requests | AC-11 | PASS |
 | `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-419/AC-3] create mode requires initial rule set class name and sends it | AC-3 | PASS |
 | `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-419/AC-3] create mode rejects comma separated class names | AC-3 | PASS |
 | `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-419/AC-1] edit mode shows only master value fields | AC-1 | PASS |
@@ -1580,6 +1528,8 @@
 | `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-419/AC-12] save failure keeps the draft and shows an error | AC-12 | PASS |
 | `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-419/AC-8] title conditions are editable only in the selector editor | AC-8 | PASS |
 | `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-419/AC-9] preview panel receives the unsaved draft | AC-9 | PASS |
+| `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-419/AC-11] [REQ-419/AC-12] 375px: master edit sheet supports variant switch, shared choice and preview | AC-11 | PASS |
+| `frontend/src/components/__tests__/MappingMasterEditModal.test.tsx` | [REQ-419/AC-11] 1280px: same operations send the same requests | AC-11 | PASS |
 | `frontend/src/components/__tests__/StageManagerModal.test.tsx` | [REQ-419/AC-8] stage create and edit forms have no search keyword input | AC-8 | PASS |
 | `frontend/src/components/mappingMaster/__tests__/ScanPreviewPanel.test.tsx` | [REQ-419/AC-9] preview renders per-variant result with stage labels and warnings | AC-9 | PASS |
 | `frontend/src/components/mappingMaster/__tests__/ScanPreviewPanel.test.tsx` | [REQ-419/AC-9] preview sends the unsaved draft | AC-9 | PASS |
@@ -1613,7 +1563,7 @@
 | `frontend/src/utils/__tests__/workflowNodeUtils.test.ts` | [REQ-419/AC-13] rankWorkflowNodeCandidates keeps legacy behavior when entryPairs is undefined | AC-13 | PASS |
 | `frontend/src/utils/__tests__/workflowNodeUtils.test.ts` | [REQ-419/AC-13] legacy-only and keyword-only nodes are not promoted | AC-13 | PASS |
 
-### REQ-423 (計 17 件)
+### REQ-423 (計 14 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
@@ -1622,12 +1572,9 @@
 | `frontend/src/components/__tests__/WorkflowModalMultiStage.test.tsx` | [REQ-423/AC-1] RescanModal restores and saves input_name in update payload from scanner match and existing mappings | AC-1 | PASS |
 | `frontend/src/hooks/__tests__/useMasterMappingRows.test.ts` | [REQ-423/AC-1] getMappings includes input_name from scanResult when building mappings | AC-1 | PASS |
 | `frontend/src/hooks/__tests__/useMasterMappingRows.test.ts` | [REQ-423/AC-1] getMappings heals existing mapping with empty input_name using scanResult | AC-1 | PASS |
-| `frontend/src/pages/DatasetStudioPage/components/__tests__/NodeRemapModal.test.tsx` | [REQ-423/AC-2] saves node remap preserving input_name and variant_id | AC-2 | PASS |
 | `frontend/src/pages/GeneratePage/hooks/__tests__/useGenerateAction.seed.test.ts` | [REQ-423/AC-3] generation action builds batch payload with noise_seed injected and no bogus seed key | AC-3 | PASS |
 | `frontend/src/pages/GeneratePage/hooks/__tests__/useGenerateAction.seed.test.ts` | [REQ-423/AC-4] legacy workflow with empty input_name successfully injects seed into noise_seed during generation | AC-4 | PASS |
 | `frontend/src/pages/GeneratePage/hooks/__tests__/useGenerateAction.seed.test.ts` | [REQ-423/AC-4] legacy workflow with empty input_name falls back via fallback_param_names during generation | AC-4 | PASS |
-| `frontend/src/pages/GeneratePage/hooks/__tests__/useWorkflowManagement.seed.test.ts` | [REQ-423/AC-2] preserves input_name across mapping updates when master changes | AC-2 | PASS |
-| `frontend/src/pages/SettingsPage/components/__tests__/WorkflowAdaptiveStaging.test.tsx` | [REQ-423/AC-1] preserves input_name on node selection change and save | AC-1 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/WorkflowConnectionSection.config.test.ts` | [REQ-423/AC-2] input_nameが定義されている場合は設定JSONから保持する | AC-2 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/WorkflowConnectionSection.test.tsx` | [REQ-423/AC-2] saves workflow config and links while preserving input_name | AC-2 | PASS |
 | `frontend/src/utils/__tests__/generationRecord.test.ts` | [REQ-423/AC-3] records field key and value exactly matching noise_seed from injected graph | AC-3 | PASS |
@@ -1751,10 +1698,9 @@
 | `backend/tests/unit/test_ref_image_store.py` | test_parse_ref_token_rejects_mutations: [REQ-427/AC-5] Uppercased, padded, wrong-length or wrong-extension tokens never parse. | AC-5 | PASS |
 | `backend/tests/unit/test_ref_image_store.py` | test_parse_ref_token_matches_only_exact_grammar: [REQ-427/AC-5] For arbitrary text, parse_ref_token returns a ref_id only on full-grammar match. | AC-5 | PASS |
 | `backend/tests/unit/test_ref_image_store.py` | test_parse_ref_token_rejects_non_strings: [REQ-427/AC-5] Non-string values never parse as tokens. | AC-5 | PASS |
-| `frontend/e2e/generateParamImageField.spec.ts` | [REQ-427/AC-3] 360x780: image field fits viewport, buttons are 44px+, picker opens as bottom sheet | AC-3 | PASS |
+| `frontend/e2e/generateParamImageField.spec.ts` | [REQ-427/AC-3] 375x667: image field fits viewport, buttons are 44px+, picker opens as bottom sheet | AC-3 | PASS |
 | `frontend/e2e/generateParamImageField.spec.ts` | [REQ-427/AC-3] 1280x800: image field with placeholder is visible, picker opens as centered dialog | AC-3 | PASS |
-| `frontend/e2e/profileBulkEditImage.spec.ts` | [REQ-427/AC-3] 360x780: image field fits, hit areas are 44px+, picker is in front and Escape closes only the picker | AC-3 | PASS |
-| `frontend/e2e/profileBulkEditImage.spec.ts` | [REQ-427/AC-8] 1280x800: chosen image shows a thumbnail and applying to 2 presets sends 2 PUTs with the same token | AC-8 | PASS |
+| `frontend/e2e/profileBulkEditImage.spec.ts` | [REQ-427/AC-3] 375x667: image field fits, hit areas are 44px+, picker is in front and Escape closes only the picker | AC-3 | PASS |
 | `frontend/src/components/__tests__/ImageParamField.test.tsx` | [REQ-427/AC-4] picker selection from history calls onChange(token) and thumbnail follows value | AC-4 | PASS |
 | `frontend/src/components/__tests__/ImageParamField.test.tsx` | [REQ-427/AC-5] file input upload posts FormData to /ref-images/upload then onChange(token) | AC-5 | PASS |
 | `frontend/src/components/__tests__/ImageParamField.test.tsx` | [REQ-427/AC-5] dropping an image file uploads it | AC-5 | PASS |
@@ -1776,6 +1722,7 @@
 | `frontend/src/components/__tests__/ProfileBulkEditModal.test.tsx` | [REQ-427/AC-5] checked without a selected image leaves ref_image out of the payload | AC-5 | PASS |
 | `frontend/src/components/__tests__/ProfileBulkEditModal.test.tsx` | [REQ-427/AC-5] a failed second upload keeps the previous thumbnail and token | AC-5 | PASS |
 | `frontend/src/components/__tests__/ProfileBulkEditModal.test.tsx` | [REQ-427/AC-4] Escape while the picker is open closes only the picker; afterwards it closes the modal | AC-4 | PASS |
+| `frontend/src/components/__tests__/ProfileBulkEditModal.test.tsx` | [REQ-427/AC-8] chosen image shows a thumbnail and applying to 2 presets sends 2 PUTs with the same token | AC-8 | PASS |
 | `frontend/src/components/__tests__/RefImagePickerModal.test.tsx` | [REQ-427/AC-4] history tile import posts history body then calls onSelected and onClose | AC-4 | PASS |
 | `frontend/src/components/__tests__/RefImagePickerModal.test.tsx` | [REQ-427/AC-4] snapshot tab import posts snapshot body then calls onSelected | AC-4 | PASS |
 | `frontend/src/components/__tests__/RefImagePickerModal.test.tsx` | [REQ-427/AC-4] import 404 shows alert inside modal, keeps it open, no onSelected | AC-4 | PASS |
@@ -1805,33 +1752,26 @@
 | `frontend/src/utils/__tests__/workflowParamInjector.test.ts` | [REQ-427/AC-7] disabled slot state excludes the image mapping from generation and keeps raw mappings intact | AC-7 | PASS |
 | ... | *(他 1 件割愛)* | - | - |
 
-### REQ-430 (計 4 件)
+### REQ-430 (計 2 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-430/AC-1] 1280px and 375px: mapping master title stays visible above stage badges | AC-1 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-430/AC-2] 1280px: long workflow list scrolls internally to match shorter mapping pane | AC-2 | PASS |
 | `frontend/src/pages/SettingsPage/__tests__/SettingsPage.test.tsx` | [REQ-430/AC-2] syncs workflow and mapping scroll maxHeight to shorter pane at xl and clears below xl | AC-2 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/MappingMasterSection.test.tsx` | [REQ-430/AC-1] separates title and actions from stage badges across viewports and applies listScrollMaxHeight | AC-1 | PASS |
 
-### REQ-431 (計 16 件)
+### REQ-431 (計 11 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-431/AC-1] Mobile 375x812: 3-image carousel follows finger translateX and snaps back below threshold | AC-1 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-431/AC-2][REQ-431/AC-3] Mobile 375x812: left/right swipe switches images and syncs download href | AC-2 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-431/AC-4] Mobile 375x812: fullscreen viewer supports horizontal swipe and preserves image on exit | AC-4 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-431/AC-5] Mobile 375x812: swipe-down closes sheet preserving scroll, and is disabled in fullscreen | AC-5 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-431/AC-6] Mobile 375x812: gesture direction lock isolates horizontal vs vertical swipes | AC-6 | PASS |
-| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-431/AC-7] Mobile 375x812: closing sheet after swipe syncs 3-column history grid selection | AC-7 | PASS |
+| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-431/AC-1] Mobile 375x667: カルーセルとスワイプジェスチャー | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-431/AC-1] follows finger on horizontal drag, snaps back below threshold, and switches to older image on left swipe in sheet | AC-1 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-431/AC-2] mounts at most 3 images in carousel window and keeps alt text unique | AC-2 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-431/AC-3] applies 0.25x damping at boundaries and does not wrap around | AC-3 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-431/AC-4] switches images on horizontal swipe in fullscreen while preserving fullscreen mode | AC-4 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-431/AC-5] closes sheet on swipe down >= 80px or fast flick, snaps back below threshold, and clamps upward drag | AC-5 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-431/AC-6] respects scrollTop > 0, diagonal lock, desktop width >= 768px, single image, touchCancel, and error recovery swipe | AC-6 | PASS |
-| `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-431/Bug-1] preserves DOM node identity and transitions directly via absolute-index coordinates on carousel commit | - | VIOLATION |
-| `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-431/Bug-2] sets overscrollBehaviorY while open, restores on close, and calls preventDefault on native touchmove except when scrollTop > 0 | - | VIOLATION |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-431/AC-1] preserves DOM node identity and transitions directly via absolute-index coordinates on carousel commit | AC-1 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileImageSheet.test.tsx` | [REQ-431/AC-4] sets overscrollBehaviorY while open, restores on close, and calls preventDefault on native touchmove except when scrollTop > 0 | AC-4 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-431/AC-3] syncs download href and save snapshot target after swiping to next image in MobileImageSheet | AC-3 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-431/AC-7] syncs history 3-column grid selection highlight after swiping and closing MobileImageSheet | AC-7 | PASS |
 
@@ -1869,21 +1809,175 @@
 | `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-432/AC-2] vram wait banner distinguishes unattributed reason and keeps legacy label otherwise | AC-2 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-432/AC-2] fallback threshold for empty or invalid stored value equals backend default 6.0 GB | AC-2 | PASS |
 
-### REQ-433 (計 9 件)
+### REQ-433 (計 6 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
 | `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-433/AC-3] mobile ParamPanel toggle switches keep pill shape and 44x44 hit slop | AC-3 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-433/AC-2] mobile status lamps render as true circles without square distortion | AC-2 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-433/AC-3] mobile toggle switches render as pill track with circular knob and 44x44 hit target | AC-3 | PASS |
-| `frontend/e2e/settingsResponsive.spec.ts` | [REQ-433/AC-4] desktop viewports preserve toggle switch and status lamp behavior and accessibility | AC-4 | PASS |
 | `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-433/AC-2] marks dot, pill, and inner status lamps with data-radius-exempt and shrink-0 | AC-2 | PASS |
-| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-433/AC-4] applies data-tap-target-exempt and 44px+ hit-slop classes to dot variant while preserving aria-label | AC-4 | PASS |
+| `frontend/src/components/common/__tests__/SystemStatusBadge.test.tsx` | [REQ-433/AC-4] applies data-tap-target-exempt and 44px+ hit-slop classes to dot and pill variants while preserving aria-label | AC-4 | PASS |
 | `frontend/src/pages/GeneratePage/components/__tests__/ParamPanel.test.tsx` | [REQ-433/AC-3][REQ-433/AC-4] renders all 4 ON/OFF toggles with role="switch", aria-checked, aria-label, data-radius-exempt, data-tap-target-exempt, touch-manipulation, and hit-slop classes | AC-3 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/ServiceConnectionCard.test.tsx` | [REQ-433/AC-2] protects circular status lamp with data-radius-exempt and shrink-0 | AC-2 | PASS |
 | `frontend/src/pages/SettingsPage/components/__tests__/VramGuardSection.test.tsx` | [REQ-433/AC-3][REQ-433/AC-4] renders guard toggle with role="switch", aria-checked, aria-label, data-radius-exempt track, and min-w-11 label | AC-3 | PASS |
 
-### PBI紐づけなし (汎用/ガバナンス) (計 2300 件)
+### REQ-434 (計 51 件)
+
+| ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
+|---|---|---|---|
+| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-434/AC-1] Mobile Generate 360px: 見出しドロップダウン・和訳シートリサイズ・展開チップ44px検証 | AC-1 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-434/AC-13] enters expanded mode on double click, focuses textarea, and calls onEdit on Enter | AC-13 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-434/AC-4] removes translation button and TagChipTranslationCard from expanded panel | AC-4 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-434/AC-13] expands in-place with w-full basis-full and a single textarea (no popover) | AC-13 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-434/AC-14] wraps long tags, auto-resizes up to 4 lines (112px), and scrolls vertically when overflowing | AC-14 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-434/AC-15] reverts to plain base tag when weight is set to 1.0 in expanded panel | AC-15 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-434/AC-16] commits on non-IME Enter and external blur, cancels on Escape, and ignores IME Enter | AC-16 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-434/AC-17] stops propagation of Backspace, Delete, Space, and Ctrl+D inside expanded textarea | AC-17 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChip.test.tsx` | [REQ-434/AC-19] applies 44x44px mobile touch targets and calls scrollIntoView({ block: "nearest" }) on expand | AC-19 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChipEditor.test.tsx` | [REQ-434/AC-18] manages expandedChipId singly and commits pending edit when switching to another chip | AC-18 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChipEditor.test.tsx` | [REQ-434/AC-20] preserves non-expanded chip density (px-2.5 py-1 gap-1.5), undo/redo, and enabled-only output | AC-20 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChipEditor.test.tsx` | [REQ-434/AC-6] fires onCommit in chip mode on add, edit, toggle, delete, duplicate, dragEnd, removeLast, undo/redo, and text->chip switch | AC-6 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChipEditor.test.tsx` | [REQ-434/AC-6] fires onCommit on dragEnd when chip order changes | AC-6 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChipEditor.test.tsx` | [REQ-434/AC-6] fires onCommit in text mode immediately on comma/period, on blur, and after debounce without duplicates | AC-6 | PASS |
+| `frontend/src/components/TagChipEditor/__tests__/TagChipEditor.test.tsx` | [REQ-434/AC-7] reports focus transitions and expandedChipEl via onEditorFocusChange | AC-7 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.test.tsx` | [REQ-434/AC-4][REQ-434/AC-5] removes legacy 翻訳 button from Desktop prompt toolbars and PromptTemplateSplitEditor | AC-4 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.test.tsx` | [REQ-434/AC-6][REQ-434/AC-7][REQ-434/AC-8] opens PromptTranslationPanel on editor focus, updates on tag commit, keeps panel open when focus moves into panel, and closes when focus leaves both | AC-6 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.test.tsx` | [REQ-434/AC-20] preserves section clipboard, Add Asset, and text mode toggle in DesktopLayout | AC-20 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-434/AC-20] switches between Chips Mode and Text Mode when clicking toggle button | AC-20 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-434/AC-9] opens MobileTranslationSheet when clicking 翻訳 button | AC-9 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-434/AC-1] replaces Mobile Prompt Tabs row and collapse toggle with #mobile-prompt-field-select dropdown | AC-1 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-434/AC-2] keeps all prompt TagChipEditors mounted with hidden/display:none when inactive, preserving disabled chips, input drafts, and undo history | AC-2 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-434/AC-3] formats option labels with stage prefix and distinguishes duplicate roles across stages | AC-3 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-434/AC-9][REQ-434/AC-11] toggles MobileTranslationSheet, auto-updates on commit and field switch, and expands scroll container bottom padding | AC-9 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileTranslationSheet.test.tsx` | [REQ-434/AC-10] clamps desiredHeight between minimum floor and viewport - bottomOffset - minVisibleEditorSpace | AC-10 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileTranslationSheet.test.tsx` | [REQ-434/AC-10] prioritizes minVisibleEditorSpace on short viewports | AC-10 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileTranslationSheet.test.tsx` | [REQ-434/AC-9] renders non-modal region without backdrop or role=dialog so upper controls remain accessible | AC-9 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileTranslationSheet.test.tsx` | [REQ-434/AC-10] resizes sheet height via top drag handle pointer events within clamped bounds | AC-10 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileTranslationSheet.test.tsx` | [REQ-434/AC-11] reflects height prop and closes via close button or Escape key | AC-11 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileTranslationSheet.test.tsx` | [REQ-434/AC-12] displays loading, empty, error (break-words), timeout states and overscroll-contain body | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/PromptTranslationPanel.test.tsx` | [REQ-434/AC-8] places panel on the right when editorRect.right + 12 + panelWidth fits viewport | AC-8 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/PromptTranslationPanel.test.tsx` | [REQ-434/AC-8] falls back to below max(avoidRects.bottom)+8 when right side lacks space | AC-8 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/PromptTranslationPanel.test.tsx` | [REQ-434/AC-8] falls back to above min(avoidRects.top)-panelHeight-8 when right and below lack space | AC-8 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/PromptTranslationPanel.test.tsx` | [REQ-434/AC-8] clamps maxHeight on the larger vertical margin and guarantees non-intersection when neither fits fully | AC-8 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/PromptTranslationPanel.test.tsx` | [REQ-434/AC-6] portals into document.body as a non-modal region without modal-backdrop or role=dialog | AC-6 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/PromptTranslationPanel.test.tsx` | [REQ-434/AC-7] positions panel to avoid activeEl and expandedChipEl rects | AC-7 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/PromptTranslationPanel.test.tsx` | [REQ-434/AC-12] renders loading with preserved translation, empty, error (untruncated), and timeout states | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/PromptTranslationPanel.test.tsx` | [REQ-434/AC-12] supports retry, copy, close button, Escape key, and 44x44px touch targets | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] initializes with idle status and empty translation state | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] translates prompt with en->ja and repack=false and transitions to success | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] resets to idle without calling API when text is empty or whitespace | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] preserves previous translatedText while loading next request | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] discards stale responses and stale errors arriving after newer prompt changes | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] transitions to empty status when API returns whitespace/empty translated_prompt | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] transitions to error status with message when API rejects | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] falls back to default Japanese error message when error has no message | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] times out after 10s by default and ignores late response | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] skips duplicate API calls when text matches last successful prompt unless force=true | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useFieldTranslation.test.ts` | [REQ-434/AC-12] retry forces re-translation of sourceText and reset invalidates pending request | AC-12 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useGeneratePageState.test.tsx` | [REQ-434/AC-5] does not expose promptTranslation and executes handleGenerateSets exactly once on Ctrl+Enter | AC-5 | PASS |
+| `frontend/src/pages/GeneratePage/sections/__tests__/GenerateModalsOverlay.test.tsx` | [REQ-434/AC-5] legacy PromptTranslationModal host is completely removed from GenerateModalsOverlay | AC-5 | PASS |
+
+### REQ-435 (計 35 件)
+
+| ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
+|---|---|---|---|
+| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-435/AC-1] Mobile Generate 360px/390px: 余白密度・Hit-Slop非重複・単一進捗バー・SafeArea/KB耐性 | AC-1 | PASS |
+| `frontend/e2e/generateMobileGallery.spec.ts` | [REQ-435/AC-9] Desktop Generate 1280x800: 進捗表示維持とステージ折り畳み・Sticky見出し保持 | AC-9 | PASS |
+| `frontend/e2e/historyResponsive.spec.ts` | [REQ-435/AC-10] History Mobile 360x640: ヘッダー密度・フィルター初期折り畳み・件数表示・常時ソート | AC-10 | PASS |
+| `frontend/src/components/__tests__/StageInputGroup.test.tsx` | [REQ-435/AC-14] preserves non-collapsible DOM by default and supports collapsible click/keyboard toggle with aria-expanded and hidden body | AC-14 | PASS |
+| `frontend/src/components/__tests__/StageInputGroup.test.tsx` | [REQ-435/AC-18] preserves sticky heading contract, hidden body rule, focus-visible, and mobile 44px hit-slop | AC-18 | PASS |
+| `frontend/src/hooks/__tests__/useStageCollapseState.test.ts` | [REQ-435/AC-15] expands all stages by default on a first-time workflow and when workflowId is nullish | AC-15 | PASS |
+| `frontend/src/hooks/__tests__/useStageCollapseState.test.ts` | [REQ-435/AC-16] persists collapsed stage keys per workflow and pane across reloads and workflow switches | AC-16 | PASS |
+| `frontend/src/hooks/__tests__/useStageCollapseState.test.ts` | [REQ-435/AC-16] ignores and prunes stale stage keys when toggling with validGroupKeys | AC-16 | PASS |
+| `frontend/src/hooks/__tests__/useStageCollapseState.test.ts` | [REQ-435/AC-16] falls back safely on corrupted JSON, invalid schema, and QuotaExceededError | AC-16 | PASS |
+| `frontend/src/pages/GeneratePage/__tests__/generationQueueSync.test.ts` | [REQ-435/AC-7] computes n/m across normal progression and completion and falls back to activeBatch when snapshot is absent | AC-7 | PASS |
+| `frontend/src/pages/GeneratePage/__tests__/generationQueueSync.test.ts` | [REQ-435/AC-8] counts failed as completed, excludes cancelled/released/unconfirmed from total, and returns null for 0 valid jobs | AC-8 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.tabs.test.tsx` | [REQ-435/AC-3] uses compact desktop dimensions without min-h-11 or py-3 on preset tabs bar and action bar | AC-3 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.tabs.test.tsx` | [REQ-435/AC-4] renders preset tabs with single menu trigger and no inline close button | AC-4 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.tabs.test.tsx` | [REQ-435/AC-6] calls removeSet via menu item "このタブを閉じる" without invoking handleClosePresetTabs | AC-6 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.test.tsx` | [REQ-435/AC-9] preserves Desktop renderStatusBar progress display in idle and generating states | AC-9 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.test.tsx` | [REQ-435/AC-14] toggles and persists collapse state independently for prompt and parameter stage groups | AC-14 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.test.tsx` | [REQ-435/AC-16] restores collapsed prompt and parameter stage states after unmount and remount | AC-16 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/DesktopLayout.test.tsx` | [REQ-435/AC-17] preserves input values inside collapsed prompt and parameter stages across collapse and expand | AC-17 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-435/AC-1] applies slim visuals and non-overlapping >=44px hit-slop tokens on mobile controls | AC-1 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-435/AC-4] removes inline tab close button and closes single tab from PresetTabCloseMenu | AC-4 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-435/AC-6] supports single close and multi-tab close actions in PresetTabCloseMenu | AC-6 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-435/AC-7] consolidates progress to a single running-job bar in sticky header and removes section bars | AC-7 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-435/AC-8] displays n/m overall progress in sticky header and keeps elapsed, ETA, Queue, and completion nav | AC-8 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-435/AC-13] enables stage grouping on mobile ParamPanel without adding stage collapse to prompt panel | AC-13 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-435/AC-14] toggles mobile parameter stage collapse independently | AC-14 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/MobileLayout.test.tsx` | [REQ-435/AC-17] preserves parameter values while stage group is collapsed and re-expanded on mobile | AC-17 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/ParamPanel.test.tsx` | [REQ-435/AC-13][REQ-435/AC-14][REQ-435/AC-15] renders stage headings with collapse toggles expanded by default for a first-time workflow | AC-13 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/ParamPanel.test.tsx` | [REQ-435/AC-16] persists stage collapse state per workflowId across remounts and workflow switches | AC-16 | PASS |
+| `frontend/src/pages/GeneratePage/components/__tests__/ParamPanel.test.tsx` | [REQ-435/AC-17] preserves paramValues and ParamSync slave state while a stage is collapsed | AC-17 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-435/AC-4] single-unified-menu-button-and-hit-slop-compact-layout | AC-4 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-435/AC-5] menu-triggers-preserve-active-selection-across-tap-context-longpress | AC-5 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/usePresetTabClose.integration.test.tsx` | [REQ-435/AC-6] unified-menu-single-close-keyboard-nav-and-batch-error-regression | AC-6 | PASS |
+| `frontend/src/pages/HistoryPage/views/__tests__/SnapshotGalleryView.test.tsx` | [REQ-435/AC-10] collapses filter panel on mobile by default, toggles expansion, and protects desktop sizing | AC-10 | PASS |
+| `frontend/src/pages/HistoryPage/views/__tests__/SnapshotGalleryView.test.tsx` | [REQ-435/AC-11] displays active filter count on mobile toggle only when filters are active | AC-11 | PASS |
+| `frontend/src/pages/HistoryPage/views/__tests__/SnapshotGalleryView.test.tsx` | [REQ-435/AC-12] supports sort in both collapsed and expanded states and resets filters from empty state | AC-12 | PASS |
+
+### REQ-436 (計 4 件)
+
+| ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
+|---|---|---|---|
+| `frontend/e2e/system/backendConnectivity.spec.ts` | [REQ-436/AC-7] Lane B: 起動から初期ロードまで、一時DBのシードデータが実バックエンド経由で表示される | AC-7 | PASS |
+| `frontend/e2e/system/backendConnectivity.spec.ts` | [REQ-436/AC-7] Lane B: 設定の作成を保存し page.reload() 後も一時DBから復元される | AC-7 | PASS |
+| `frontend/e2e/system/backendConnectivity.spec.ts` | [REQ-436/AC-7] Lane B: WebSocket 通知が別のページの画面に反映される | AC-7 | PASS |
+| `frontend/e2e/system/backendConnectivity.spec.ts` | [REQ-436/AC-7] Lane B: 外部サービス遮断時、生成要求が失敗として表示され一時DBの状態が壊れない | AC-7 | PASS |
+
+### REQ-437 (計 4 件)
+
+| ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
+|---|---|---|---|
+| `backend/tests/integration/api/test_presets.py` | test_bulk_delete_presets_cascades_preset_values: [REQ-437/AC-1] Bulk deleting presets removes child WorkflowPresetValue rows while keeping unrelated rows. | AC-1 | PASS |
+| `backend/tests/integration/api/test_presets.py` | test_create_preset_after_bulk_delete_reuses_id_without_integrity_error: [REQ-437/AC-2] Creating a preset with the same variant after bulk-deleting the max-ID preset succeeds without IntegrityError. | AC-2 | PASS |
+| `backend/tests/integration/models/test_migrations.py` | test_step_037_cleanup_orphaned_workflow_preset_values_and_idempotency: [REQ-437/AC-3] Step 037 deletes orphaned workflow_preset_values, preserves valid rows, and is idempotent. | AC-3 | PASS |
+| `backend/tests/integration/models/test_migrations.py` | test_step_037_skips_when_prerequisite_tables_missing: [REQ-437/AC-3] Step 037 safely skips without error when workflow_presets or workflow_preset_values is missing. | AC-3 | PASS |
+
+### REQ-438 (計 23 件)
+
+| ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
+|---|---|---|---|
+| `backend/tests/integration/api/test_workflows.py` | test_req438_ac2_normalizes_input_name_across_all_write_paths: [REQ-438/AC-2] All workflow write paths normalize input_name via json_body and BindingRuleSet. | AC-2 | PASS |
+| `backend/tests/integration/api/test_workflows.py` | test_req438_ac2_resolve_mapping_input_name_property: [REQ-438/AC-2] Property test: resolved input_name when non-empty always exists in node.inputs keys. | AC-2 | PASS |
+| `backend/tests/integration/legacy/test_workflows_diff_api.py` | test_req438_ac3_diff_analyze_propagates_variant_id: [REQ-438/AC-3] diff-analyze propagates variant_id on RoleMigration entries. | AC-3 | PASS |
+| `backend/tests/integration/models/test_migrations.py` | test_req438_ac4_step_038_repairs_invalid_input_names_idempotently: [REQ-438/AC-4] Step 038 repairs polluted workflow_mappings.input_name, clears unmatched invalid names, preserves missing-node rows, and is idempotent. | AC-4 | PASS |
+| `frontend/src/components/__tests__/WorkflowDiffReplaceModal.test.tsx` | [REQ-438/AC-3] preserves variant_id and omits input_name when confirming after manual node reassignment | AC-3 | PASS |
+| `frontend/src/components/__tests__/WorkflowModalMultiStage.test.tsx` | [REQ-438/AC-3] does not reuse another variant input_name or old input_name after node_id edit | AC-3 | PASS |
+| `frontend/src/components/__tests__/WorkflowModalMultiStage.test.tsx` | [REQ-438/AC-3] RescanModal drops stale input_name when node_id is changed while preserving unchanged row input_name | AC-3 | PASS |
+| `frontend/src/hooks/__tests__/useMasterMappingRows.test.ts` | [REQ-438/AC-3] drops stale input_name from buildRows and getMappings when slot node_id changes | AC-3 | PASS |
+| `frontend/src/hooks/__tests__/useMasterMappingRows.test.ts` | [REQ-438/AC-3] does not adopt scan input_name for unrendered disabled variant when node_id differs | AC-3 | PASS |
+| `frontend/src/hooks/__tests__/useMasterMappingRows.test.ts` | [REQ-438/AC-3] drops stale input_name in legacy single-slot master when node_id changes and keeps it when unchanged | AC-3 | PASS |
+| `frontend/src/pages/DatasetStudioPage/components/__tests__/NodeRemapModal.test.tsx` | [REQ-438/AC-3] drops input_name when node changes while preserving variant_id and unchanged nodes input_name | AC-3 | PASS |
+| `frontend/src/pages/GeneratePage/hooks/__tests__/useWorkflowManagement.seed.test.ts` | [REQ-438/AC-3] drops input_name and variant_id when master changes and preserves them for unchanged master or other rows | AC-3 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/WorkflowAdaptiveStaging.test.tsx` | [REQ-438/AC-3] drops input_name on node selection change and preserves it only when node_id stays identical | AC-3 | PASS |
+| `frontend/src/pages/SettingsPage/components/__tests__/WorkflowConnectionSection.test.tsx` | [REQ-438/AC-3] forwards variant_id-equipped mappings from smart replace modal to workflowsApi.update | AC-3 | PASS |
+| `frontend/src/utils/__tests__/generationRecord.test.ts` | [REQ-438/AC-1] resolves fallback noise_seed when input_name "seed" is absent, rejects missing/inherited, and preserves wired input_name | AC-1 | PASS |
+| `frontend/src/utils/__tests__/seedBatch.test.ts` | [REQ-438/AC-1] resolves fallback noise_seed when input_name "seed" is absent on node, and rejects missing or wired input_name | AC-1 | PASS |
+| `frontend/src/utils/__tests__/seedInputResolver.test.ts` | [REQ-438/AC-1] falls back from missing input_name to existing fallback_param_names (SamplerCustom) | AC-1 | PASS |
+| `frontend/src/utils/__tests__/seedInputResolver.test.ts` | [REQ-438/AC-1] prioritizes trimmed input_name when present on inputs and keeps wired input_name | AC-1 | PASS |
+| `frontend/src/utils/__tests__/seedInputResolver.test.ts` | [REQ-438/AC-1] rejects prototype-inherited properties and invalid inputs even when input_name is set | AC-1 | PASS |
+| `frontend/src/utils/__tests__/seedInputResolver.test.ts` | [REQ-438/AC-1][PBT] always resolves the first own non-undefined candidate across arbitrary input spaces | AC-1 | PASS |
+| `frontend/src/utils/__tests__/workflowParamInjector.test.ts` | [REQ-438/AC-1] resolves fallback noise_seed without creating inputs.seed when input_name "seed" is absent on node | AC-1 | PASS |
+| `frontend/src/utils/__tests__/workflowParamInjector.test.ts` | [REQ-438/AC-1] legacy Sampler_Seed falls back to noise_seed without creating inputs.seed when explicit input_name "seed" is absent | AC-1 | PASS |
+| `frontend/src/utils/__tests__/workflowParamInjector.test.ts` | [REQ-438/AC-1] rejects missing candidates and preserves wired input_name without switching to fallback | AC-1 | PASS |
+
+### REQ-439 (計 10 件)
+
+| ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
+|---|---|---|---|
+| `frontend/e2e/assetCardDragAndLayout.spec.ts` | [REQ-439/AC-1] Desktop 1280x800: LoRAs/Tags カードのドラッグハンドル到達性・操作非競合・水平中央配置 | AC-1 | PASS |
+| `frontend/e2e/assetCardDragAndLayout.spec.ts` | [REQ-439/AC-3] Mobile 375x667: LoRAs/Tags カードの水平中央配置とドラッグハンドル到達性 | AC-3 | PASS |
+| `frontend/src/components/__tests__/ImageCarousel.test.tsx` | [REQ-439/AC-1] renders overlay wrapper with pointer-events-none and interactive children passthrough | AC-1 | PASS |
+| `frontend/src/components/__tests__/ImageCarousel.test.tsx` | [REQ-439/AC-3] centers image-carousel-frame horizontally regardless of breakpoint for both image and placeholder | AC-3 | PASS |
+| `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-439/AC-1] keeps drag handle unobstructed by ImageCarousel overlay on thumbnail-equipped LoRA card | AC-1 | PASS |
+| `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-439/AC-2] keeps edit, delete, hover scrubbing, and card click non-conflicting on thumbnail-equipped LoRA card | AC-2 | PASS |
+| `frontend/src/pages/__tests__/LoRAsPage.test.tsx` | [REQ-439/AC-3] removes max-md-only centering hack and centers thumbnail frame across breakpoints | AC-3 | PASS |
+| `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-439/AC-1] keeps drag handle unobstructed by ImageCarousel overlay on thumbnail-equipped TagSet card | AC-1 | PASS |
+| `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-439/AC-2] keeps edit, delete confirmation dialog, and card click non-conflicting on thumbnail-equipped TagSet card | AC-2 | PASS |
+| `frontend/src/pages/__tests__/TagsPage.test.tsx` | [REQ-439/AC-3] removes max-md-only centering hack and centers thumbnail frame across breakpoints | AC-3 | PASS |
+
+### PBI紐づけなし (汎用/ガバナンス) (計 2273 件)
 
 | ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
 |---|---|---|---|
@@ -1987,11 +2081,5 @@
 | `backend/tests/integration/legacy/test_fugumt_service.py` | test_translate_batch_special_tokens_preservation | - | PASS |
 | `backend/tests/integration/legacy/test_fugumt_service.py` | test_translate_batch_chunking_over_max_batch_size | - | PASS |
 | `backend/tests/integration/legacy/test_fugumt_service.py` | test_initialize_non_existent_directory | - | PASS |
-| ... | *(他 2200 件割愛)* | - | - |
-
-### UNKNOWN (計 1 件)
-
-| ファイルパス | テストケース名 / 検証項目 | AC ID | 規約適合 |
-|---|---|---|---|
-| `backend/tests/integration/models/test_migrations.py` | test_req417_seed_initial_data_creates_rulesets_and_variants | - | VIOLATION |
+| ... | *(他 2173 件割愛)* | - | - |
 

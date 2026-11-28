@@ -733,14 +733,17 @@ describe('TagsPage Component', () => {
       expect(desktopArea.querySelector('span.rounded-full')).toHaveTextContent('Costume')
     })
 
-    it('[REQ-376/AC-7] applies centering classes to ImageCarousel for mobile thumbnail alignment', async () => {
+    it('[REQ-376/AC-7] applies centering classes to ImageCarousel for breakpoint-independent thumbnail alignment', async () => {
       renderComponent()
       await waitFor(() => expect(document.getElementById('tagset-card-1')).toBeInTheDocument())
       const card = document.getElementById('tagset-card-1')!
       const carousel = card.querySelector('[data-testid="image-carousel"]')!
-      expect(carousel.className).toContain('justify-center')
-      expect(carousel.className).toContain('max-md:[&>[data-testid=image-carousel-frame]]:left-1/2')
-      expect(carousel.className).toContain('max-md:[&>[data-testid=image-carousel-frame]]:-translate-x-1/2')
+      const frame = card.querySelector('[data-testid="image-carousel-frame"]')!
+      expect(carousel).toHaveClass('justify-center')
+      expect(carousel.className).not.toContain('max-md:')
+      expect(frame).toBeInTheDocument()
+      expect(frame.className).not.toContain('absolute')
+      expect(frame.className).not.toContain('left-0')
     })
 
     it('[REQ-376/AC-8] keeps tag set tags accessible via detail modal on card click', async () => {
@@ -863,6 +866,78 @@ describe('TagsPage Component', () => {
         expect(modal2).toBeInTheDocument()
         expect(modal2).toHaveAttribute('data-initial-editing', 'false')
       })
+    })
+
+    it('[REQ-439/AC-1] keeps drag handle unobstructed by ImageCarousel overlay on thumbnail-equipped TagSet card', async () => {
+      renderComponent()
+      await waitFor(() => expect(document.getElementById('tagset-card-1')).toBeInTheDocument())
+      const card = document.getElementById('tagset-card-1')!
+      const dragHandle = card.querySelector('[aria-label="並び替えハンドル"]')!
+      expect(dragHandle).toBeInTheDocument()
+      expect(dragHandle).toHaveClass('z-20', 'touch-none', 'min-h-[44px]', 'min-w-[44px]')
+
+      const editBtn = document.getElementById('tagset-edit-1')!
+      const overlayWrapper = editBtn.parentElement!
+      expect(overlayWrapper).toHaveClass('pointer-events-none', '[&>*]:pointer-events-auto')
+
+      fireEvent.click(dragHandle)
+      expect(screen.queryByRole('dialog', { name: 'タグセット詳細モーダル' })).not.toBeInTheDocument()
+    })
+
+    it('[REQ-439/AC-2] keeps edit, delete confirmation dialog, and card click non-conflicting on thumbnail-equipped TagSet card', async () => {
+      const { unmount } = renderComponent()
+      await waitFor(() => expect(document.getElementById('tagset-card-1')).toBeInTheDocument())
+
+      const editBtn = document.getElementById('tagset-edit-1')!
+      const deleteBtn = document.getElementById('tagset-delete-1')!
+      expect(editBtn).toHaveClass('pointer-events-auto')
+      expect(deleteBtn).toHaveClass('pointer-events-auto')
+
+      // Delete button opens alertdialog with pointer-events-auto & z-30 without opening detail modal
+      fireEvent.click(deleteBtn)
+      const alertDialog = screen.getByRole('alertdialog', { name: 'タグセット削除の確認' })
+      expect(alertDialog).toHaveClass('pointer-events-auto', 'z-30')
+      expect(screen.queryByRole('dialog', { name: 'タグセット詳細モーダル' })).not.toBeInTheDocument()
+
+      // Clicking inside alertdialog or cancel does not open detail modal
+      fireEvent.click(alertDialog)
+      expect(screen.queryByRole('dialog', { name: 'タグセット詳細モーダル' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+      expect(screen.queryByRole('alertdialog', { name: 'タグセット削除の確認' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'タグセット詳細モーダル' })).not.toBeInTheDocument()
+
+      // Confirming delete invokes mutation without opening detail modal
+      fireEvent.click(deleteBtn)
+      fireEvent.click(screen.getByRole('button', { name: '削除' }))
+      await waitFor(() => expect(tagSetsApi.delete).toHaveBeenCalledWith(1))
+      expect(screen.queryByRole('dialog', { name: 'タグセット詳細モーダル' })).not.toBeInTheDocument()
+
+      // Edit button opens detail modal in editing mode
+      fireEvent.click(editBtn)
+      const editModal = await screen.findByRole('dialog', { name: 'タグセット詳細モーダル' })
+      expect(editModal).toHaveAttribute('data-initial-editing', 'true')
+      unmount()
+
+      // Card click opens detail modal in view mode
+      renderComponent()
+      await waitFor(() => expect(document.getElementById('tagset-card-1')).toBeInTheDocument())
+      fireEvent.click(document.getElementById('tagset-card-1')!)
+      const viewModal = await screen.findByRole('dialog', { name: 'タグセット詳細モーダル' })
+      expect(viewModal).toHaveAttribute('data-initial-editing', 'false')
+    })
+
+    it('[REQ-439/AC-3] removes max-md-only centering hack and centers thumbnail frame across breakpoints', async () => {
+      renderComponent()
+      await waitFor(() => expect(document.getElementById('tagset-card-1')).toBeInTheDocument())
+      const card = document.getElementById('tagset-card-1')!
+      const carousel = card.querySelector('[data-testid="image-carousel"]')!
+      const frame = card.querySelector('[data-testid="image-carousel-frame"]')!
+
+      expect(carousel).toHaveClass('justify-center', 'items-start')
+      expect(carousel.className).not.toContain('max-md:')
+      expect(frame.className).not.toContain('left-0')
+      expect(frame.className).not.toContain('absolute')
+      expect(frame.className).not.toContain('-translate-x-1/2')
     })
   })
 })

@@ -137,13 +137,13 @@ export function ImageCarousel({
       <div
         ref={carouselRef}
         data-testid="image-carousel"
-        className={`group flex items-start justify-start text-zinc-600 relative overflow-hidden ${className}`}
+        className={`group flex items-start justify-center text-zinc-600 relative overflow-hidden ${className}`}
         style={{ ...style, width: '100%', height: imageFrameSize.height, flexShrink: 0 }}
         onClickCapture={handleClickCapture}
       >
         <div
           data-testid="image-carousel-frame"
-          className="bg-zinc-950 flex h-full flex-col items-center justify-center text-zinc-600 overflow-hidden"
+          className="bg-zinc-950 flex h-full shrink-0 flex-col items-center justify-center text-zinc-600 overflow-hidden"
           style={{ width: imageFrameSize.width, height: imageFrameSize.height }}
         >
           <ImageOff size={28} strokeWidth={1} />
@@ -157,7 +157,7 @@ export function ImageCarousel({
   return (
     <div
       ref={carouselRef}
-      className={`relative overflow-hidden group ${className}`}
+      className={`relative flex items-start justify-center overflow-hidden group ${className}`}
       style={imageFrameSize ? { ...style, width: '100%', height: imageFrameSize.height, flexShrink: 0 } : style}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={handleMouseLeave}
@@ -168,7 +168,7 @@ export function ImageCarousel({
       {imageFrameSize ? (
         <div
           data-testid="image-carousel-frame"
-          className="absolute left-0 top-0 h-full overflow-hidden"
+          className="h-full shrink-0 overflow-hidden"
           style={{ width: imageFrameSize.width, height: imageFrameSize.height }}
         >
           <img
@@ -220,7 +220,7 @@ export function ImageCarousel({
       )}
 
       {/* Overlays / Children (e.g. edit/delete buttons) */}
-      <div className="absolute inset-0 pointer-events-auto z-30">
+      <div className="absolute inset-0 pointer-events-none z-30 [&>*]:pointer-events-auto">
         {children}
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ImageCarousel } from '../ImageCarousel'
 
@@ -116,5 +116,53 @@ describe('ImageCarousel responsive portrait frame', () => {
     expect(measured.height).toBeCloseTo(expected.height, 2)
     expect(measured.width / measured.height).toBeCloseTo(1, 3)
     expect((measured.width * measured.height) / (220 * 320)).toBeCloseTo(0.58, 3)
+  })
+})
+
+describe('ImageCarousel overlay passthrough and centering', () => {
+  it('[REQ-439/AC-1] renders overlay wrapper with pointer-events-none and interactive children passthrough', () => {
+    const onEdit = vi.fn()
+    render(
+      <ImageCarousel thumbnailPath="/cover.png" alt="portrait">
+        <button type="button" onClick={onEdit}>
+          Edit
+        </button>
+      </ImageCarousel>,
+    )
+
+    const editButton = screen.getByRole('button', { name: 'Edit' })
+    const overlayWrapper = editButton.parentElement
+    expect(overlayWrapper).not.toBeNull()
+    expect(overlayWrapper!).toHaveClass('absolute', 'inset-0', 'pointer-events-none', 'z-30', '[&>*]:pointer-events-auto')
+    expect(overlayWrapper!).not.toHaveClass('pointer-events-auto')
+
+    fireEvent.click(editButton)
+    expect(onEdit).toHaveBeenCalledTimes(1)
+  })
+
+  it('[REQ-439/AC-3] centers image-carousel-frame horizontally regardless of breakpoint for both image and placeholder', async () => {
+    const { rerender } = render(
+      <ImageCarousel thumbnailPath="/cover.png" alt="portrait" imageAspectRatio={2 / 3} imageAreaFraction={0.58} />,
+    )
+    await waitFor(() => expect(ResizeObserverHarness.current?.observe).toHaveBeenCalled())
+    act(() => ResizeObserverHarness.current!.resize(220, 320))
+
+    const imageCarousel = screen.getByTestId('image-carousel')
+    const imageFrame = screen.getByTestId('image-carousel-frame')
+    expect(imageCarousel).toHaveClass('flex', 'justify-center')
+    expect(imageCarousel).not.toHaveClass('justify-start')
+    expect(imageCarousel).not.toHaveClass('isolate', 'z-0')
+    expect(imageFrame).toHaveClass('shrink-0')
+    expect(imageFrame).not.toHaveClass('absolute', 'left-0')
+
+    rerender(<ImageCarousel alt="missing" imageAspectRatio={2 / 3} imageAreaFraction={0.58} />)
+    await waitFor(() => expect(screen.getByText('No Preview')).toBeInTheDocument())
+
+    const placeholderCarousel = screen.getByTestId('image-carousel')
+    const placeholderFrame = screen.getByTestId('image-carousel-frame')
+    expect(placeholderCarousel).toHaveClass('flex', 'justify-center')
+    expect(placeholderCarousel).not.toHaveClass('justify-start')
+    expect(placeholderFrame).toHaveClass('shrink-0')
+    expect(placeholderFrame).not.toHaveClass('absolute', 'left-0')
   })
 })
