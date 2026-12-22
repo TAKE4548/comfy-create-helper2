@@ -7,6 +7,7 @@ import {
 import { ResizableSplitLayout } from '../../../components/layout/ResizableSplitLayout'
 import { GenerateParallelPreview, type GenerateParallelPreviewCenterRequest } from './GenerateParallelPreview'
 import { LS_KEYS } from '../../../utils/localStorageKeys'
+import { findImageIndexByIdentity } from '../../../utils/thumbnailUrl'
 import type { useGeneratePageState } from '../hooks/useGeneratePageState'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { WorkflowActionsMenu } from './WorkflowActionsMenu'
@@ -781,16 +782,15 @@ export const DesktopLayout = ({
   )
 
   const currentDisplayImages = Array.isArray(displayImages) ? displayImages : []
-  const effectiveImages = selectedImg && !currentDisplayImages.includes(selectedImg)
-    ? [selectedImg, ...currentDisplayImages]
-    : currentDisplayImages
+  const selectedIndex = findImageIndexByIdentity(currentDisplayImages, selectedImg)
+  const matchedSelectedImg = selectedIndex >= 0 ? currentDisplayImages[selectedIndex] : null
   const previewImages = previewImage
     ? [previewImage]
-    : effectiveImages
+    : currentDisplayImages
   const previewContent = (
     <GenerateParallelPreview
       images={previewImages}
-      selectedImage={previewImage || selectedImg}
+      selectedImage={previewImage || matchedSelectedImg}
       onSelect={setSelectedImg}
       onOpen={handleOpenModalPreview}
       previewAutoFollow={previewAutoFollow}

@@ -388,7 +388,60 @@ describe('DesktopLayout - REQ-339 Resource Monitor Relocation', () => {
     fireEvent.click(btn)
 
     expect(state.setSelectedImg).toHaveBeenCalledWith('img-1')
-    expect(state.handleOpenModalPreview).toHaveBeenCalled()
+    expect(state.handleOpenModalPreview).toHaveBeenCalledWith('img-1')
+  })
+
+  const reelTiles = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll<HTMLElement>('[data-generate-reel-tile="true"]'))
+
+  it('[REQ-440/AC-1] renders the selected image at its real index without inserting it at LATEST', () => {
+    const state = createMockState()
+    state.displayImages = ['a', 'b', 'c', 'd']
+    state.selectedImg = 'c'
+    const { container } = renderWithQueryClient(<DesktopLayout state={state as any} />)
+
+    const tiles = reelTiles(container)
+    expect(tiles).toHaveLength(4)
+    expect(container.querySelector('[data-generate-reel-tile="true"][data-index="2"]')).toHaveAttribute('aria-selected', 'true')
+    expect(container.querySelector('[data-generate-reel-tile="true"][data-index="0"] [aria-label="画像 a を開く"]')).not.toBeNull()
+  })
+
+  it('[REQ-440/AC-2] highlights the listed tile by identity when the selected URL differs only by t', () => {
+    const state = createMockState()
+    state.displayImages = [
+      '/api/comfy/view?filename=a.png&subfolder=&type=output',
+      '/api/comfy/view?filename=b.png&subfolder=&type=output',
+    ]
+    state.selectedImg = '/api/comfy/view?filename=b.png&subfolder=&type=output&t=p1'
+    const { container } = renderWithQueryClient(<DesktopLayout state={state as any} />)
+
+    expect(reelTiles(container)).toHaveLength(2)
+    expect(container.querySelector('[data-generate-reel-tile="true"][data-index="1"]')).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('[REQ-440/AC-3] does not insert an unlisted selected image into the reel', () => {
+    const state = createMockState()
+    state.displayImages = ['a', 'b']
+    state.selectedImg = 'gone'
+    const { container } = renderWithQueryClient(<DesktopLayout state={state as any} />)
+
+    const tiles = reelTiles(container)
+    expect(tiles).toHaveLength(2)
+    expect(container.querySelector('[aria-label="画像 gone を開く"]')).toBeNull()
+    expect(tiles.filter((tile) => tile.getAttribute('aria-selected') === 'true')).toHaveLength(0)
+  })
+
+  it('[REQ-440/AC-6] opens the tapped tile on the first tap while another image is selected', () => {
+    const state = createMockState()
+    state.displayImages = ['img-1', 'img-2']
+    state.selectedImg = 'img-1'
+    const { container } = renderWithQueryClient(<DesktopLayout state={state as any} />)
+
+    fireEvent.click(container.querySelector('[aria-label="画像 img-2 を開く"]') as HTMLButtonElement)
+
+    expect(state.setSelectedImg).toHaveBeenCalledWith('img-2')
+    expect(state.handleOpenModalPreview).toHaveBeenCalledTimes(1)
+    expect(state.handleOpenModalPreview).toHaveBeenCalledWith('img-2')
   })
 
   it('[REQ-383/AC-13] preserves history bulk actions and snapshot tab switching in desktop layout', () => {

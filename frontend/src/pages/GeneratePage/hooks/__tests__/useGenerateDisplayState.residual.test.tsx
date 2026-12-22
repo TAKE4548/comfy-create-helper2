@@ -243,5 +243,62 @@ describe('useGenerateDisplayState residual history sync', () => {
     loadSnapshotSpy.mockRestore()
     fetchQueueSpy.mockRestore()
   })
-})
+  const seed = (selectedImg: string) => {
+    const client = new QueryClient()
+    client.setQueryData(['generateDisplayImages', { filterOwnSession: false }], [image('a'), image('b')])
+    client.setQueryData(['generateDisplayImages', { filterOwnSession: true }], [image('a'), image('b')])
+    useGenerationStore.setState({ selectedImg, previewImage: null } as never)
+    return client
+  }
+  const render = (client: QueryClient, restoring = false) =>
+    renderHook(() => useGenerateDisplayState({ selectedWorkflowId: null }), { wrapper: makeWrapper(client, restoring) })
 
+  it('[REQ-440/AC-3] selects the latest image after the list settles when the selected image is absent', async () => {
+    const client = seed(image('gone'))
+    vi.mocked(generationApi.residualHistory).mockResolvedValue(response([]))
+    const { result } = render(client)
+    await waitFor(() => expect(result.current.residualHistoryStatus).toBe('complete'))
+    expect(result.current.isDisplayListSettled).toBe(true)
+    await waitFor(() => expect(useGenerationStore.getState().selectedImg).toBe(image('a')))
+  })
+
+  it('[REQ-440/AC-3] treats a failed residual sync as settled and selects the latest image', async () => {
+    const client = seed(image('gone'))
+    vi.mocked(generationApi.residualHistory).mockRejectedValue(new Error('503'))
+    const { result } = render(client)
+    await waitFor(() => expect(result.current.residualHistoryStatus).toBe('error'))
+    await waitFor(() => expect(useGenerationStore.getState().selectedImg).toBe(image('a')))
+  })
+
+  it('[REQ-440/AC-4] keeps the stored selection while the list is loading', async () => {
+    const expectKept = (result: { current: ReturnType<typeof useGenerateDisplayState> }) => {
+      expect(result.current.isDisplayListSettled).toBe(false)
+      expect(useGenerationStore.getState().selectedImg).toBe(image('gone'))
+    }
+
+    const restoring = render(seed(image('gone')), true)
+    expectKept(restoring.result)
+    restoring.unmount()
+
+    useGenerationStore.setState({ generationSnapshot: null } as never)
+    const noSnapshot = render(seed(image('gone')))
+    expectKept(noSnapshot.result)
+    noSnapshot.unmount()
+
+    useGenerationStore.setState({ generationSnapshot: { jobs: [] } } as never)
+    vi.mocked(generationApi.residualHistory).mockImplementation(() => new Promise(() => {}))
+    const checking = render(seed(image('gone')))
+    await waitFor(() => expect(checking.result.current.residualHistoryStatus).toBe('checking'))
+    expectKept(checking.result)
+    checking.unmount()
+  })
+
+  it('[REQ-440/AC-4] keeps the selection when the selected image arrives with the residual merge', async () => {
+    const client = seed(image('restored'))
+    vi.mocked(generationApi.residualHistory).mockResolvedValue(response([item('restored.png')]))
+    const { result } = render(client)
+    await waitFor(() => expect(result.current.residualHistoryStatus).toBe('complete'))
+    await waitFor(() => expect(result.current.sortedDisplayImages).toContain(image('restored')))
+    expect(useGenerationStore.getState().selectedImg).toBe(image('restored'))
+  })
+})

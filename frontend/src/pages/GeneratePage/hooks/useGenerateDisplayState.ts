@@ -8,28 +8,12 @@ import { useGenerationStore } from '../../../store/useGenerationStore'
 import { useImageNavigation } from './useImageNavigation'
 import { useMultiSelect } from '../../../hooks/useMultiSelect'
 import { promptToSetMapCache } from '../../../utils/promptToSetMapCache'
-import { toSameOriginViewUrl } from '../../../utils/thumbnailUrl'
-
-function imageIdentity(value: string): string {
-  try {
-    const url = new URL(value, window.location.origin)
-    if (url.pathname === '/view' && url.searchParams.has('filename')) {
-      return JSON.stringify([
-        url.searchParams.get('filename'),
-        url.searchParams.get('subfolder') || '',
-        url.searchParams.get('type') || 'output',
-      ])
-    }
-  } catch {
-    // Non-URL legacy values use their literal value as identity.
-  }
-  return value
-}
+import { findImageIndexByIdentity, imageIdentityKey, toSameOriginViewUrl } from '../../../utils/thumbnailUrl'
 
 function uniqueImages(images: string[], unavailable: Set<string>): string[] {
   const seen = new Set<string>()
   return images.map(toSameOriginViewUrl).filter((url) => {
-    const identity = imageIdentity(url)
+    const identity = imageIdentityKey(url)
     if (unavailable.has(identity) || seen.has(identity)) return false
     seen.add(identity)
     return true
@@ -141,7 +125,7 @@ export function useGenerateDisplayState({
   const foreignManagedIdentities = useMemo(() => new Set((store.generationSnapshot?.jobs ?? [])
     .filter((job) => job.session_id !== clientId)
     .flatMap((job) => job.outputs
-      .map((output) => imageIdentity(output.view_url)))), [store.generationSnapshot, clientId])
+      .map((output) => imageIdentityKey(output.view_url)))), [store.generationSnapshot, clientId])
   const unavailableImages = useMemo(() => new Set<string>(), [])
 
   const applyMissing = useCallback((_url: string) => {
@@ -229,7 +213,7 @@ export function useGenerateDisplayState({
     return filterOwnSession ? batchImages : comfyHistoryImages
   }, [filterOwnSession, batchImages, comfyHistoryImages])
   const filterKnownForeign = useCallback((images: string[]) => filterOwnSession
-    ? images.filter((image) => !foreignManagedIdentities.has(imageIdentity(image)))
+    ? images.filter((image) => !foreignManagedIdentities.has(imageIdentityKey(image)))
     : images, [filterOwnSession, foreignManagedIdentities])
 
   const queryKey = useMemo(
@@ -448,7 +432,7 @@ export function useGenerateDisplayState({
       if (!detail?.url || (detail.availability !== 'missing' && detail.availability !== 'present')) return
       const current = trialAvailability.getStatus(detail.url)
       if (detail.availability === 'missing' && current !== 'missing') trialAvailability.adopt(detail.url, 'missing')
-      else if (detail.availability === 'missing' && !confirmedMissingRef.current.has(imageIdentity(detail.url))) applyMissing(detail.url)
+      else if (detail.availability === 'missing' && !confirmedMissingRef.current.has(imageIdentityKey(detail.url))) applyMissing(detail.url)
       else if (current !== 'present' && current !== 'missing') trialAvailability.adopt(detail.url, 'present')
     }
     window.addEventListener('comfy-image-availability', handleAvailability)
@@ -461,7 +445,7 @@ export function useGenerateDisplayState({
       queryClient.setQueryData<string[]>(
         ['generateDisplayImages', { filterOwnSession: false }],
         (old = comfyHistoryImages) => {
-          return uniqueImages([imageUrl, ...(old || []).filter((x) => imageIdentity(x) !== imageIdentity(imageUrl))], unavailableImages).slice(0, 200)
+          return uniqueImages([imageUrl, ...(old || []).filter((x) => imageIdentityKey(x) !== imageIdentityKey(imageUrl))], unavailableImages).slice(0, 200)
         }
       )
 
@@ -470,7 +454,7 @@ export function useGenerateDisplayState({
         queryClient.setQueryData<string[]>(
           ['generateDisplayImages', { filterOwnSession: true }],
           (old = batchImages) => {
-          return uniqueImages([imageUrl, ...(old || []).filter((x) => imageIdentity(x) !== imageIdentity(imageUrl))], unavailableImages).slice(0, 8)
+          return uniqueImages([imageUrl, ...(old || []).filter((x) => imageIdentityKey(x) !== imageIdentityKey(imageUrl))], unavailableImages).slice(0, 200)
           }
         )
       }
@@ -534,6 +518,28 @@ export function useGenerateDisplayState({
     return displayImages
   }, [displayImages])
 
+  const isDisplayListSettled = !isRestoring && store.generationSnapshot != null &&
+    (residualHistoryStatus === 'complete' || residualHistoryStatus === 'partial' || residualHistoryStatus === 'error')
+
+  // Resolve the stored selection against the listed URLs.
+  useEffect(() => {
+    if (previewImage || !selectedImg || selectedImg.startsWith('blob:') || sortedDisplayImages.length === 0) return
+    const idx = findImageIndexByIdentity(sortedDisplayImages, selectedImg)
+    if (idx >= 0) {
+      if (sortedDisplayImages[idx] !== selectedImg) setSelectedImg(sortedDisplayImages[idx])
+      return
+    }
+    if (!isDisplayListSettled) return
+    // The cache or store may be ahead of this render; wait for the next one in that case.
+    const storeState = useGenerationStore.getState()
+    const fresh = uniqueImages(filterKnownForeign([
+      ...(queryClient.getQueryData<string[]>(['generateDisplayImages', { filterOwnSession: !!filterOwnSession }]) ?? []),
+      ...(filterOwnSession ? storeState.batchImages : storeState.comfyHistoryImages),
+    ]), unavailableImages)
+    if (findImageIndexByIdentity(fresh, selectedImg) >= 0) return
+    setSelectedImg(sortedDisplayImages[0])
+  }, [isDisplayListSettled, selectedImg, previewImage, sortedDisplayImages, filterOwnSession, filterKnownForeign, queryClient, setSelectedImg, unavailableImages])
+
   const getSetNameForImage = (imgUrl: string) => {
     return promptToSetMapCache.getSetNameForUrl(imgUrl)
   }
@@ -565,7 +571,7 @@ export function useGenerateDisplayState({
   } = useMultiSelect<string>({ items: historyItems })
   removeSelectedIdentityRef.current = (identity) => {
     for (const selectedId of selectedIds) {
-      if (imageIdentity(selectedId) === identity) toggleItem(selectedId)
+      if (imageIdentityKey(selectedId) === identity) toggleItem(selectedId)
     }
   }
 
@@ -686,9 +692,9 @@ export function useGenerateDisplayState({
     }
   }, [previewAutoFollow, togglePreviewAutoFollow, sortedDisplayImages, setSelectedImg, isModalPreviewOpen])
 
-  const handleOpenModalPreview = () => {
-    const currentImg = previewImage || selectedImg
-    const idx = currentImg ? sortedDisplayImages.indexOf(currentImg) : -1
+  const handleOpenModalPreview = (image?: string) => {
+    const currentImg = image ?? (previewImage || selectedImg)
+    const idx = findImageIndexByIdentity(sortedDisplayImages, currentImg)
     const targetIdx = idx >= 0 ? idx : 0
     setModalPreviewIndex(targetIdx)
     currentModalUrlRef.current = sortedDisplayImages[targetIdx] ?? null
@@ -735,5 +741,6 @@ export function useGenerateDisplayState({
     trialAvailability,
     residualHistoryStatus,
     retryResidualHistory,
+    isDisplayListSettled,
   }
 }

@@ -197,6 +197,14 @@ describe('useGenerateDisplayState', () => {
       expect(allHistory?.[0]).toBe('img-own-2.png')
       expect(allHistory?.filter((x) => x === 'img-own-2.png').length).toBe(1)
     })
+
+    it('[REQ-440/AC-3] keeps more than 8 own-session images in the own-session cache', () => {
+      const { result } = renderHook(() => useGenerateDisplayState({ selectedWorkflowId: 1 }), { wrapper })
+      act(() => {
+        for (let i = 0; i < 10; i += 1) result.current.addHistoryImage(`img-added-${i}.png`, true)
+      })
+      expect(queryClient.getQueryData<string[]>(['generateDisplayImages', { filterOwnSession: true }])).toHaveLength(12)
+    })
   })
 
   describe('AC-4: CustomEvent comfy-job-event integration', () => {
@@ -432,6 +440,23 @@ describe('useGenerateDisplayState', () => {
         expect(result.current.modalPreviewIndex).toBe(result.current.sortedDisplayImages.indexOf('img-delayed.png'))
       })
     })
+
+    it('[REQ-440/AC-6] opens the image passed to handleOpenModalPreview even from a stale render', () => {
+      useGenerationStore.setState({
+        comfyHistoryImages: ['img-1.png', 'img-2.png'],
+        batchImages: [],
+        selectedImg: 'img-1.png',
+      })
+      const { result } = renderHook(() => useGenerateDisplayState({ selectedWorkflowId: 1 }), { wrapper })
+      const open = result.current.handleOpenModalPreview
+
+      act(() => open('img-2.png'))
+      expect(result.current.modalPreviewIndex).toBe(1)
+      expect(result.current.isModalPreviewOpen).toBe(true)
+
+      act(() => result.current.handleOpenModalPreview())
+      expect(result.current.modalPreviewIndex).toBe(0)
+    })
   })
 
 
@@ -492,6 +517,15 @@ describe('useGenerateDisplayState', () => {
       })
       const { result } = renderHook(() => useGenerateDisplayState({ selectedWorkflowId: 1 }), { wrapper })
       expect(result.current.displayImages).toEqual(['/view?filename=shared.png&subfolder=tests&type=output&t=1'])
+    })
+
+    it('[REQ-440/AC-2] deduplicates /api/comfy/view images that differ only by t and normalizes the selection to the listed URL', () => {
+      const listed = '/api/comfy/view?filename=a.png&subfolder=&type=output'
+      const stamped = `${listed}&t=p1`
+      useGenerationStore.setState({ comfyHistoryImages: [listed, stamped], batchImages: [], selectedImg: stamped, previewImage: null })
+      const { result } = renderHook(() => useGenerateDisplayState({ selectedWorkflowId: 1 }), { wrapper })
+      expect(result.current.sortedDisplayImages).toEqual([listed])
+      expect(useGenerationStore.getState().setSelectedImg).toHaveBeenCalledWith(listed)
     })
 
     it('retains Comfy t when building same-origin thumbnail URLs from legacy absolute URLs', () => {

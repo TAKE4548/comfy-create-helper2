@@ -410,6 +410,55 @@ describe('GenerateParallelPreview', () => {
     fireEvent.click(targetTileButton)
     expect(onSelect).toHaveBeenCalledWith('img-2')
     expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(onOpen).toHaveBeenCalledWith('img-2')
+  })
+
+  // 800x600 のとき: タイル幅 384、GAP 12、先頭余白 194、中央位置は 194 + index * 396 + 192 - 400
+  const centerOf = (index: number) => 194 + index * 396 + 192 - 400
+
+  it('[REQ-440/AC-1] centers the restored selected tile at its own index once it appears in the list', () => {
+    const onSelect = vi.fn()
+    const props = { selectedImage: 'img-4', onSelect, onOpen: vi.fn() }
+    const { container, rerender } = render(<GenerateParallelPreview {...props} images={[]} />)
+    const root = setPreviewSize(container, 800, 600)
+    const reel = root.querySelector('[data-testid="generate-reel-viewport"]') as HTMLElement
+
+    rerender(<GenerateParallelPreview {...props} images={images} />)
+    expect(root.querySelector('[data-testid="parallel-preview-item-3"]')?.getAttribute('aria-selected')).toBe('true')
+    expect(reel.scrollLeft).toBe(centerOf(3))
+    expect(onSelect).not.toHaveBeenCalled()
+
+    rerender(<GenerateParallelPreview {...props} images={['img-0', ...images]} />)
+    expect(reel.scrollLeft).toBe(centerOf(4))
+
+    fireEvent.wheel(reel)
+    reel.scrollLeft = 500
+    rerender(<GenerateParallelPreview {...props} images={['img-new', 'img-0', ...images]} />)
+    // 解除後は再中央化せず、通常のスクロール補正（1 タイル分）のみ
+    expect(reel.scrollLeft).toBe(500 + 396)
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('[REQ-440/AC-1] keeps the restored selection when images are prepended during list loading with auto-follow on', () => {
+    const onSelect = vi.fn()
+    const props = { onSelect, onOpen: vi.fn(), previewAutoFollow: true }
+    const { container, rerender } = render(
+      <GenerateParallelPreview {...props} selectedImage="img-3" images={images} />
+    )
+    setPreviewSize(container, 800, 600)
+
+    rerender(<GenerateParallelPreview {...props} selectedImage="img-3" images={['img-0', ...images]} />)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-testid="parallel-preview-item-3"]')?.getAttribute('aria-selected')).toBe('true')
+
+    // 生成完了: store が選択を新しい先頭にする
+    const second = render(<GenerateParallelPreview {...props} selectedImage="img-3" images={images} />)
+    const root = setPreviewSize(second.container, 800, 600)
+    const reel = root.querySelector('[data-testid="generate-reel-viewport"]') as HTMLElement
+    expect(reel.scrollLeft).toBe(centerOf(2))
+    second.rerender(<GenerateParallelPreview {...props} selectedImage="img-0" images={['img-0', ...images]} />)
+    expect(reel.scrollLeft).toBe(0)
+    expect(onSelect).not.toHaveBeenCalled()
   })
 
   it('[REQ-383/AC-14] constrains reel container with min-w-0 and overflow-hidden to prevent body overflow', () => {
@@ -458,6 +507,44 @@ describe('GenerateParallelPreview', () => {
     })
     expect(fullImg.className).toContain('opacity-100')
     expect(root.querySelector('[data-testid="preview-thumbnail"]')).toBeNull()
+  })
+
+  it('[REQ-440/AC-5] shows the full image without blur when the full image is already complete at mount', () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true)
+    const width = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(800)
+    const height = vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(400)
+    try {
+      const viewUrl = '/api/comfy/view?filename=prompt_cached.png&subfolder=&type=output'
+      const { container } = render(
+        <GenerateParallelPreview images={[viewUrl]} selectedImage={viewUrl} onSelect={vi.fn()} onOpen={vi.fn()} />
+      )
+      const root = setPreviewSize(container, 800, 600)
+
+      expect(root.querySelector('[data-testid="preview-full"]')?.className).toContain('opacity-100')
+      expect(root.querySelector('[data-testid="preview-thumbnail"]')).toBeNull()
+      const tile = root.querySelector<HTMLElement>('[data-testid="parallel-preview-item-0"]')!
+      expect(parseInt(tile.style.width, 10)).toBeGreaterThan(parseInt(tile.style.height, 10))
+    } finally {
+      complete.mockRestore()
+      width.mockRestore()
+      height.mockRestore()
+    }
+  })
+
+  it('[REQ-440/AC-5] does not reset loaded tiles when a new image is prepended', () => {
+    const url = (name: string) => `/api/comfy/view?filename=${name}.png&subfolder=&type=output`
+    const props = { selectedImage: url('a'), onSelect: vi.fn(), onOpen: vi.fn() }
+    const { container, rerender } = render(<GenerateParallelPreview {...props} images={[url('a'), url('b')]} />)
+    const before = Array.from(container.querySelectorAll('[data-testid="preview-full"]'))
+    before.forEach((img) => fireEvent.load(img))
+
+    rerender(<GenerateParallelPreview {...props} images={[url('new'), url('a'), url('b')]} />)
+    const after = Array.from(container.querySelectorAll('[data-testid="preview-full"]'))
+    expect(after).toHaveLength(3)
+    before.forEach((img, i) => {
+      expect(after[i + 1]).toBe(img)
+      expect(after[i + 1].className).toContain('opacity-100')
+    })
   })
 
   it('maintains thumbnail fallback if full-size WebP fails to load [REQ-362/AC-7]', () => {

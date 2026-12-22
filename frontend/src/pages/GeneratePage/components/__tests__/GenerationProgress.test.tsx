@@ -254,7 +254,7 @@ describe('REQ-333 progress bars use managed snapshots on desktop and mobile', ()
     const state = makeState({
       isGeneratingHere: true,
       selectedImg: '/outputs/job-1.png',
-      displayImages: ['/outputs/old-history.png'],
+      displayImages: ['/outputs/job-1.png', '/outputs/old-history.png'],
     })
     const view = renderGroupedDesktop(<DesktopLayout state={state as never} />)
     const root = view.container.querySelector('[data-testid="generate-parallel-preview"]') as HTMLElement
@@ -277,7 +277,7 @@ describe('REQ-333 progress bars use managed snapshots on desktop and mobile', ()
     const state = makeState({
       isGeneratingHere: true,
       selectedImg: '/outputs/job-2.png',
-      displayImages: ['/outputs/job-1.png'],
+      displayImages: ['/outputs/job-2.png', '/outputs/job-1.png'],
     })
     const { desktop, mobile } = renderBoth(state)
     expect(within(desktop.container).getByText('全体進捗: 2/2 枚目')).toBeInTheDocument()

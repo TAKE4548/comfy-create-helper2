@@ -319,6 +319,7 @@ ComfyUI と連携した画像生成実行時のハードウェアリソース（
 - 履歴画像URLは同一originの `/view` 表現へ正規化し、`filename` / `subfolder` / `type` / `t` を保持する。一覧には既存thumbnailを使い、main/拡大表示には同一originのview URLを使う。旧hostと新hostの同一画像はfilename・subfolder・type identityで重複表示しない。`t` はURL/cache bust用で画像identityには含めない。
 - 試行履歴の表示可否はPrompt Surgeonバックエンドが自立保持するWebPキャッシュ（最新200件フルサイズ・サムネイル）およびSQLiteメタデータを正本（SSoT）とする。Gallery rowのthumbnail描画時を含め、上流ComfyUIへの原画存在確認プローブ（HEAD/GET availability probe）は一切行わない（ゼロプローブ）。上流ComfyUI側の一時ファイル削除や404発生にかかわらず、BEキャッシュが存在する試行画像はギャラリー履歴から除外されることなく安定して表示・再利用される。明示再試行は同じthumbnail URLで行い、再試行操作は画像行の選択に伝播しない。保存Snapshot branchには適用しない。
 - persisted queryの復元完了後、有効な非空の表示済みhistoryをbaselineとして、document reload epochごとに一度だけBE差分同期を行う。baselineが空なら要求しない。reloadで全件GETやhistory(200)の再取得、表示query全置換を行わず、BEが保持する未表示候補だけを既存表示へ追加する。既存項目のURL・相対順・選択・metadataは維持する。照合・追加はfilename/subfolder/type identityで行い、同一画像の重複を作らない。
+- **リロード後の選択とリール表示 (REQ-440)**: リロード後は保存された選択を保持し、選択画像を一覧の本来の位置のまま選択状態でリール中央に表示する。一覧外の選択画像を先頭（`LATEST`）へ差し込んで表示してはならない。一覧の読込（persisted query の復元、Generation snapshot の受信、差分同期の complete / partial / error）が終わるまでは、一覧に無いことを理由に選択を変えない。読込後に filename/subfolder/type identity で一覧に無い場合（200件上限の超過、自セッションのみ表示での他セッション画像など）は、最新画像（index 0）を選択する。リロードや一覧読込に伴う先頭追加では選択を最新へ切り替えない（自動追従は自セッションの生成完了時だけ）。リールのタイルをタップすると、タップした画像を個別プレビューで開く。原画の読込完了後（キャッシュ済みで即時完了した場合を含む）はサムネイルのぼかしを残さない。
 - ComfyUI原画の確認プローブは廃止され、試行履歴・保存Snapshot branchの双方においてComfyUIファイル不在を理由とした強制除外は行わない。保存済みSnapshotの本体、params、表示は試行履歴と独立して保持する。サムネイル寸法/aspect比、cache品質・原画cache回復、30件local/1000件server metadata上限、IndexedDBの10分maxAgeを含む既存データライフサイクルは従来仕様を維持する。
 
 ---

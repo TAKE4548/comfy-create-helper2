@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { toThumbnailUrl } from '../../../utils/thumbnailUrl'
 
 export interface GenerateParallelPreviewCenterRequest {
@@ -11,7 +11,7 @@ export interface GenerateParallelPreviewProps {
   selectedImage: string | null
   aspectRatios?: Record<string, number>
   onSelect: (image: string) => void
-  onOpen: () => void
+  onOpen: (image: string) => void
   onImageUnavailable?: (image: string) => void
   previewAutoFollow?: boolean
   onToggleAutoFollow?: () => void
@@ -44,11 +44,19 @@ function ProgressivePreviewImage({ image, alt, onAspectRatioLoaded, onUnavailabl
   const [thumbError, setThumbError] = useState(false)
   const [fullError, setFullError] = useState(false)
 
-  useEffect(() => {
-    setIsFullLoaded(false)
-    setThumbError(false)
-    setFullError(false)
-  }, [image])
+  const fullImageRef = useRef<HTMLImageElement>(null)
+
+  // キャッシュ済みの原画は load イベントに頼らずマウント直後に反映する。
+  // 状態のリセットは呼び出し側の key={image} による再マウントで行う。
+  useLayoutEffect(() => {
+    const el = fullImageRef.current
+    if (el && el.complete && el.naturalWidth > 0) {
+      setIsFullLoaded(true)
+      if (el.naturalHeight) {
+        onAspectRatioLoaded(el.naturalWidth / el.naturalHeight)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (fullError && (!isProgressive || thumbError)) {
@@ -99,6 +107,7 @@ function ProgressivePreviewImage({ image, alt, onAspectRatioLoaded, onUnavailabl
       {/* メインプレビュー: フルサイズWebP */}
       {!fullError && (
         <img
+          ref={fullImageRef}
           src={image}
           alt={alt}
           data-testid="preview-full"
@@ -145,6 +154,8 @@ export function GenerateParallelPreview({
   const inertiaFrameRef = useRef(0)
   const lastCenterSeqRef = useRef<number | null>(null)
   const prevImagesRef = useRef<string[]>(images)
+  const anchorImageRef = useRef<string | null>(null)
+  const anchorReleasedRef = useRef(false)
 
   // Measure container dimensions
   useEffect(() => {
@@ -355,6 +366,38 @@ export function GenerateParallelPreview({
     }
   }, [centerRequest, isMultiSelectMode, images])
 
+  // ユーザーがリールを操作するまで、初回の選択タイルを本来の位置のまま中央に保つ
+  useLayoutEffect(() => {
+    if (anchorReleasedRef.current) return
+    if (anchorImageRef.current === null) {
+      if (!selectedImage || !images.includes(selectedImage)) return
+      anchorImageRef.current = selectedImage
+    }
+    if (selectedImage !== anchorImageRef.current) {
+      anchorReleasedRef.current = true
+      return
+    }
+    const anchorIndex = images.indexOf(anchorImageRef.current)
+    if (anchorIndex >= 0) {
+      centerTileByIndex(anchorIndex, 'auto')
+    }
+  }, [images, selectedImage, loadedAspectRatios, containerSize])
+
+  // 初回アンカーの解除（自分の scrollTo による scroll イベントでは解除しない）
+  useEffect(() => {
+    const reel = reelRef.current
+    if (!reel) return
+
+    const release = () => {
+      anchorReleasedRef.current = true
+    }
+    const events = ['wheel', 'pointerdown', 'touchstart', 'keydown'] as const
+    events.forEach((type) => reel.addEventListener(type, release, { passive: true }))
+    return () => {
+      events.forEach((type) => reel.removeEventListener(type, release))
+    }
+  }, [])
+
   // New image insertion & previewAutoFollow handling (AC-1, AC-10, RT-4)
   useEffect(() => {
     const prevImages = prevImagesRef.current
@@ -363,11 +406,11 @@ export function GenerateParallelPreview({
     if (prevImages.length > 0 && images.length > prevImages.length) {
       const isPrepended = images[1] === prevImages[0] || (images.length === prevImages.length + 1 && images[0] !== prevImages[0])
       if (isPrepended) {
-        if (previewAutoFollow) {
+        if (previewAutoFollow && selectedImage === images[0]) {
           stopInertia()
           centerTileByIndex(0, 'smooth')
-          onSelect(images[0])
-        } else {
+        } else if (anchorImageRef.current === null || anchorReleasedRef.current) {
+          // 初回アンカーが有効な間は上の layout effect が中央へ置き直すので補正しない
           const reel = reelRef.current
           if (reel) {
             const newFirstMetrics = getTileMetrics(images[0])
@@ -382,7 +425,7 @@ export function GenerateParallelPreview({
         }
       }
     }
-  }, [images, previewAutoFollow, viewportWidth])
+  }, [images, selectedImage, previewAutoFollow, viewportWidth])
 
   // Active index calculation for indicator
   const foundIndex = selectedImage ? images.indexOf(selectedImage) : -1
@@ -535,7 +578,7 @@ export function GenerateParallelPreview({
 
             return (
               <div
-                key={`${index}-${image}`}
+                key={image}
                 role="option"
                 aria-selected={isSelected}
                 aria-label={index === 0 ? '最新の生成画像' : `${index + 1}枚前の生成画像`}
@@ -558,11 +601,12 @@ export function GenerateParallelPreview({
                   onClick={() => {
                     stopInertia()
                     onSelect(image)
-                    onOpen()
+                    onOpen(image)
                   }}
                   className="absolute inset-0 flex h-full w-full items-center justify-center outline-none"
                 >
                   <ProgressivePreviewImage
+                    key={image}
                     image={image}
                     alt={index === 0 ? '最新の生成画像' : `生成画像 ${index + 1}`}
                     onAspectRatioLoaded={(calculatedAR) => {

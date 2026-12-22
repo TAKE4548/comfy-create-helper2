@@ -1655,6 +1655,40 @@ test('[REQ-435/AC-9] Desktop Generate 1280x800: 進捗表示維持とステー�
     expect(metrics.maxHeightPx).toBe(112)
     expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight)
   })
+
+  await test.step('[REQ-440/AC-1][REQ-440/AC-5] Desktop: リロード後も選択画像が本来の位置でリール中央に表示されぼかしが残らない', async () => {
+    const reel = page.locator('[data-testid="generate-reel-viewport"]')
+    const tiles = reel.locator('[data-generate-reel-tile="true"]')
+    const selectedTile = reel.locator('[data-generate-reel-tile="true"][data-index="3"]')
+    await expect(reel).toBeVisible()
+    await expect(tiles).toHaveCount(8)
+
+    // Select via keyboard: tapping a tile would open the individual preview
+    await reel.focus()
+    for (let index = 1; index <= 3; index++) {
+      await page.keyboard.press('ArrowRight')
+      await expect(reel.locator(`[data-generate-reel-tile="true"][data-index="${index}"]`)).toHaveAttribute('aria-selected', 'true')
+    }
+
+    await page.reload()
+    await expect(page.locator('#workflow-actions-btn')).toBeVisible()
+
+    await expect(tiles).toHaveCount(8)
+    await expect(selectedTile).toHaveAttribute('aria-selected', 'true')
+    await expect(selectedTile.getByRole('button', { name: `画像 ${MOCK_OUTPUTS[3].view_url} を開く` })).toHaveCount(1)
+    const latestTile = reel.locator('[data-generate-reel-tile="true"][data-index="0"]')
+    await expect(latestTile.getByRole('button', { name: `画像 ${MOCK_OUTPUTS[0].view_url} を開く` })).toHaveCount(1)
+    await expect(latestTile.getByText('LATEST', { exact: true })).toBeVisible()
+
+    await expect.poll(() => selectedTile.evaluate((tile: HTMLElement) => {
+      const el = tile.closest<HTMLElement>('[data-testid="generate-reel-viewport"]')!
+      const viewportCenter = el.scrollLeft + el.clientWidth / 2
+      return Math.abs(tile.offsetLeft + tile.offsetWidth / 2 - viewportCenter)
+    })).toBeLessThanOrEqual(4)
+
+    await expect(selectedTile.locator('[data-testid="preview-full"]')).toHaveCSS('opacity', '1')
+    await expect(selectedTile.locator('[data-testid="preview-thumbnail"]')).toHaveCount(0)
+  })
 })
 
 test('[REQ-434/AC-1] Mobile Generate 360px: 見出しドロップダウン・和訳シートリサイズ・展開チップ44px検証', { tag: '@critical' }, async ({ page }) => {

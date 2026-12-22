@@ -32,3 +32,30 @@ export function toSameOriginViewUrl(url: string): string {
     return url
   }
 }
+
+/** filename/subfolder/type identity. Ignores `t` and host for /view and /api/comfy/view. Other values: the literal value. */
+export function imageIdentityKey(value: string): string {
+  try {
+    const url = new URL(value, window.location.origin)
+    const filename = url.searchParams.get('filename')
+    if ((url.pathname === '/view' || url.pathname === '/api/comfy/view') && filename) {
+      return JSON.stringify([
+        filename,
+        url.searchParams.get('subfolder') || '',
+        url.searchParams.get('type') || 'output',
+      ])
+    }
+  } catch {
+    // Non-URL legacy values use their literal value as identity.
+  }
+  return value
+}
+
+/** Exact string match first, then identity match. Returns -1 for null/undefined/'' or absence. */
+export function findImageIndexByIdentity(images: readonly string[], target: string | null | undefined): number {
+  if (!target) return -1
+  const exact = images.indexOf(target)
+  if (exact >= 0) return exact
+  const key = imageIdentityKey(target)
+  return images.findIndex((image) => imageIdentityKey(image) === key)
+}
